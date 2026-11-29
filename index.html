@@ -307,7 +307,7 @@ const RECOVERY={id:"X",wd:3,title:"Movilidad y rodillo",sub:"Opcional, 20 minuto
 
 /* En casa (opcional): para cuando no puedes ir al gimnasio o te apetece moverte. TRX, elástico, barra de dominadas, suelo y rodillo.
    No cuenta como A, B, C ni D: la sesión de gimnasio que tocaba hoy se recoloca en la semana. */
-const HOME={id:"H",wd:0,title:"En casa · TRX, elástico y barra",sub:"Opcional, unos 30 minutos con lo que tienes en casa: pierna a una pierna, dominadas y flexiones, el giro del golpe y un poco de rodillo. La sesión de gimnasio de hoy te la recoloco en la semana si cabe.",kinds:["casa"],gym:30,padel:0,rpe:[5,6],warn:"Mide la glucosa antes de empezar y ten el gel a mano, también en casa.",blocks:[
+const HOME={id:"H",wd:0,title:"En casa · TRX, elástico y barra",sub:"Opcional, unos 30 minutos con lo que tienes en casa: pierna a una pierna, dominadas y flexiones en la plancha, el giro del golpe, la rueda de abdominales y un poco de rodillo. La sesión de gimnasio de hoy te la recoloco en la semana si cabe.",kinds:["casa"],gym:30,padel:0,rpe:[5,6],warn:"Mide la glucosa antes de empezar y ten el gel a mano, también en casa.",blocks:[
  {id:"h0",mat:"Esterilla, el elástico atado a la barra o a la puerta y 2 m libres.",title:"Calentamiento",note:"1 vuelta · 5 min",ex:[
   ex("h-tobillo","Tobillo contra la pared","10 por pierna","Pie a un palmo de la pared: lleva la rodilla a tocarla sin levantar el talón.","knee to wall ankle mobility",1,["reps"],{reps:10},0),
   ex("h-9090","Cadera 90/90","6 cambios por lado","El giro sale de la cadera, espalda recta.","90 90 hip switch mobility",1,["reps"],{reps:6},0),
@@ -315,13 +315,14 @@ const HOME={id:"H",wd:0,title:"En casa · TRX, elástico y barra",sub:"Opcional,
   ex("h-globo","Giro al globo en el sitio","3 por lado","En posición de volea: di «¡globo!», brazos arriba ya, gira hombros y cadera de lado y da 2 pasitos cortos hacia atrás. Vuelve y al otro lado. Rápido de pies y suave al apoyar.","padel footwork lob retreat",1,["reps"],{reps:3},0)]},
  {id:"h1",mat:"TRX colgado de la barra de dominadas (o de la puerta) a media altura.",title:"Pierna y rodilla",note:"Superserie · 3 rondas",ex:[
   ex("h-pistol","Sentadilla a una pierna con TRX","{S} × 6 por pierna · RIR {R}","Agarra las asas con los brazos estirados. Baja en 3\" sobre una pierna, con la rodilla en la línea del pie y sin que se vaya hacia dentro. Usa los brazos solo lo justo para subir. Si cuesta, baja menos.","trx single leg squat",3,["reps","RIR"],{reps:6,RIR:2},20),
-  ex("h-isquio","Curl de isquio con TRX","{S} × 8","Tumbado boca arriba con los talones en las asas. Sube la cadera y lleva los talones hacia el culo sin dejarla caer. Si es fácil, a una pierna.","trx hamstring curl",3,["reps"],{reps:8},45)]},
- {id:"h2",mat:"Barra de dominadas y el suelo para las flexiones.",title:"Tracción y empuje",note:"Superserie · 3 rondas",ex:[
+  ex("h-isquio","Curl de isquio con TRX","{S} × 8","Tumbado boca arriba con los talones en las asas. Sube la cadera y lleva los talones hacia el culo sin dejarla caer. Si es fácil, a una pierna.","trx hamstring curl",3,["reps"],{reps:8},30)]},
+ {id:"h2",mat:"Barra de dominadas y la plancha de flexiones con las asas en los huecos azules (CHEST).",title:"Tracción y empuje",note:"Superserie · 3 rondas",ex:[
   ex("h-dominada","Dominada","{S} × 5 · RIR {R}","Baja hasta estirar los brazos y lleva el pecho hacia la barra, sin balanceo. Si salen fáciles, baja en 3\".","pull up technique",3,["reps","RIR"],{reps:5,RIR:2},20),
-  ex("h-flexion","Flexiones","{S} × 10 · RIR {R}","Cuerpo en línea, codos a 45° del cuerpo y el pecho casi al suelo. Si te salen más de 15, pon los pies en una silla.","push up technique",3,["reps","RIR"],{reps:10,RIR:2},45)]},
- {id:"h3",mat:"El elástico atado arriba, en la barra, y el sofá para la copenhague.",title:"Giro del golpe y aductor",note:"Superserie · 2 rondas",ex:[
+  ex("h-flexion","Flexiones en la plancha","{S} × 10 · RIR {R}","Asas en los huecos azules, algo más abiertas que los hombros. Muñeca recta encima del asa: así no la doblas y la cuidas para el pádel. Cuerpo en línea, codos a 45° y baja el pecho por debajo de las asas. Si te salen más de 15, pon los pies en una silla.","push up board handles",3,["reps","RIR"],{reps:10,RIR:2},45)]},
+ {id:"h3",mat:"El elástico atado arriba, en la barra, el sofá para la copenhague y la rueda de abdominales con apoyo de codos.",title:"Giro del golpe, aductor y abdomen",note:"Triserie · 2 rondas",ex:[
   ex("h-lenador","Leñador con elástico","{S} × 8 por lado","De lado al elástico, tira en diagonal desde arriba hasta la cadera contraria. El giro sale de la cadera y al volver frenas con el abdomen: es el gesto de la bandeja y el remate.","band high to low woodchop",2,["reps"],{reps:8},20),
-  ex("h-copen","Copenhague en el sofá","{S} × 20\" por lado","Pierna de arriba apoyada en el sofá y el cuerpo en línea. Si molesta la ingle, apoya la rodilla en vez del pie.","copenhagen plank",2,["seg"],{seg:20},45)]},
+  ex("h-copen","Copenhague en el sofá","{S} × 20\" por lado","Pierna de arriba apoyada en el sofá y el cuerpo en línea. Si molesta la ingle, apoya la rodilla en vez del pie.","copenhagen plank",2,["seg"],{seg:20},20),
+  ex("h-rueda","Rueda de abdominales con codos","{S} × 8","De rodillas, con los codos en los apoyos. Aprieta glúteo y abdomen y deja ir la rueda hacia delante solo hasta donde la espalda no se hunda; vuelve tirando con el abdomen, sin doblar la cadera. Es lo que te sostiene el cuerpo en el remate. Si notas la lumbar, acorta el recorrido o sáltalo.","elbow ab roller rollout",2,["reps"],{reps:8},30)]},
  {id:"h4",mat:"Rodillo y esterilla.",title:"Rodillo y movilidad",note:"1 vuelta · 3 min",ex:[RECOVERY.blocks[0].ex[0],RECOVERY.blocks[0].ex[1],RECOVERY.blocks[1].ex[0]]}]};
 
 const SESSION_C={id:"C",wd:4,title:"C · Tracción, agarre y hombro",sub:"Tracción, agarre, codo y hombro. Las piernas descansan.",kinds:["gym"],gym:65,padel:0,rpe:[7,7],warn:null,blocks:[
@@ -2913,9 +2914,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.11.28d";
+const APP_VERSION="2026.11.29a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🏠","Sesión «En casa» con tu material: flexiones en la plancha (asas en los huecos azules, mejor para la muñeca) y rueda de abdominales con codos, que te sostiene el cuerpo en el remate.","2026.11.29a"],
  ["🛠️","Arreglado: al apuntar un partido (o en cualquier ventana), deslizar el dedo movía la pantalla principal de debajo. Ahora solo se mueve la ventana, y con el teclado abierto se ajusta a lo que ves.","2026.11.28d"],
  ["🏠","Nueva sesión opcional «En casa» (unos 30 minutos) con TRX, elástico, barra de dominadas, flexiones y rodillo, para cuando no puedes ir al gimnasio o te apetece moverte. En Hoy, pulsa «Hoy entreno en casa». La sesión de gimnasio que tocaba se recoloca en la semana.","2026.11.28c"],
  ["🍬","Botón «Tomé gel» durante la sesión (también en el descanso): apunta la hora y el ejercicio, y al cerrar ya sale marcado cuántos tomaste. Y en tu calendario, los días que juegas por la tarde, un aviso a las 22:45 para mirar la glucosa antes de dormir (vuelve a pasar la semana al calendario para que aparezca).","2026.11.28b"],
