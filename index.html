@@ -847,7 +847,8 @@ function planWeek(now=new Date(),optsIn){
     let busy;
     if(isToday){const gEnd=Math.max(+now,+new Date(localKey(dDay)+"T09:30:00"))+75*6e4; /* las 6 h se cuentan desde que acabarías el gimnasio */
       const soon=pl.some(p=>{const k=localKey(dDay), t=new Date(k+"T"+p.h+":00");return !(p.skip&&p.skip[k])&&t-now>-2*36e5&&t-gEnd<6*36e5});
-      busy=o.matchSoon===true||playedToday(now)||(o.matchSoon===undefined&&planned&&soon)}
+      const passed=pl.some(p=>{const k=localKey(dDay);return !(p.skip&&p.skip[k])&&new Date(k+"T"+p.h+":00")<=now&&!padPlayed(p,dDay)}); /* un partido ya pasado sin contestar: nada de pierna hasta saber si lo jugaste */
+      busy=o.matchSoon===true||playedToday(now)||(o.matchSoon===undefined&&planned&&(soon||passed))}
     else busy=planned?early:false;
     const cls=planned&&pl.some(p=>p.kind==="Entreno"); /* el día de clase con tu entrenador, nada de pierna */
     const clsTom=planned&&padOn(addDays(dDay,1)).some(p=>p.kind==="Entreno"); /* y mejor no la víspera */
@@ -1159,13 +1160,13 @@ const playedToday=(now=new Date())=>workoutsOn(now).some(w=>w.padel&&new Date(w.
 const dayClosed=(now=new Date())=>playedToday(now)||now.getHours()>=21||(weekPlanned(monday(now))&&padOn(now).some(p=>!(p.skip&&p.skip[localKey(now)])&&hNum(p.h)>=12&&new Date(localKey(now)+"T"+p.h+":00")<=now)) /* un partido o clase de mañana no cierra el gimnasio de la tarde */; /* después de jugar, o ya de noche: hoy no se coloca gimnasio */
 /* Hoy ya jugaste al pádel y la sesión de gimnasio sigue sin hacer: qué pasa con ella */
 /* Lo que tenías planificado y ya ha pasado: ¿lo jugaste? (así lo planificado pasa a lo jugado) */
-function plannedPending(now=new Date()){
+function plannedPending(now=new Date(),started){ /* started: cuenta también lo que ya ha empezado */
   const out=[];[addDays(now,-1),now].forEach(dt=>{const k=localKey(dt), wos=workoutsOn(dt).filter(w=>w.padel);
     padOn(dt).forEach(p=>{const st=new Date(k+"T"+p.h+":00"), end=+st+(+p.min||90)*6e4;
-      if(end>+now||padPlayed(p,dt)||(p.skip&&p.skip[k]))return;
+      if((started?+st:end)>+now||padPlayed(p,dt)||(p.skip&&p.skip[k]))return;
       out.push({ref:p.id,d:k,h:p.h,min:p.min,kind:p.kind,name:p.name,gPre:p.gPre&&p.gPre[k]?p.gPre[k].v:null,txt:`${p.name||PADK[p.kind]} · ${p.h} · ${p.min}'`})});
     const c=compOn(dt);if(c){const st=new Date(k+"T"+(c.h||"10:00")+":00");
-      if(+st+90*6e4<=+now&&!(c.logged&&c.logged[k])&&!(c.skip&&c.skip[k])&&!wos.some(w=>padelKind(w)==="Torneo"||Math.abs(new Date(w.start)-st)<5*36e5))
+      if((started?+st:+st+90*6e4)<=+now&&!(c.logged&&c.logged[k])&&!(c.skip&&c.skip[k])&&!wos.some(w=>padelKind(w)==="Torneo"||Math.abs(new Date(w.start)-st)<5*36e5))
         out.push({ref:c.id,d:k,h:c.h||"10:00",min:90,kind:"Torneo",name:c.name,gPre:c.gPre&&c.gPre[k]?c.gPre[k].v:null,txt:`🏆 ${c.name}${c.h?" · "+c.h:""}`})}});
   return out;
 }
@@ -1192,7 +1193,8 @@ function preMatchCard(){
   const k=localKey(now), v=x.o.gPre&&x.o.gPre[k];
   if(v){const g=glGuide(v.v,null);return `<section class="card coach" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow" style="color:var(--ball)">Antes de jugar · ${esc(x.txt)} a las ${x.h}</div>
     <div style="color:var(--ok);font-weight:600">✓ Glucosa apuntada: ${Math.round(v.v)} mg/dL</div>${g?`<div class="small" style="padding:10px 12px;border-radius:12px;border-left:4px solid ${g.c};background:var(--surface2);color:var(--text)">${esc(g.t)}<div class="muted" style="margin-top:4px;font-size:11px">Guía general para la diabetes tipo 1. Manda lo que te diga tu endocrino.</div></div>`:""}
-    <p class="small muted" style="margin:0">Al apuntar el partido ya te saldrá puesta. Ten el gel a mano.</p></section>`}
+    <p class="small muted" style="margin:0">Al apuntar el partido ya te saldrá puesta. Ten el gel a mano.</p>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end"><div class="field"><label for="pre-g">Volver a medir (mg/dL)</label><input id="pre-g" inputmode="numeric" placeholder="mg/dL"></div><button class="ghostbtn small" data-act="pre-g-save" data-ref="${esc(x.o.id)}">Cambiar</button></div></section>`}
   const lg=latestGlucose(), auto=lg&&Date.now()-new Date(lg.t)<20*6e4?String(Math.round(lg.v)):"";
   return `<section class="card coach" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow" style="color:var(--ball)">Antes de jugar · ${esc(x.txt)} a las ${x.h}</div>
     <p class="small" style="margin:0">¿Cómo vas de glucosa? Apúntala ahora y no tendrás que acordarte después.</p>
@@ -1247,7 +1249,8 @@ function playedTodayCard(){
 /* Pregunta del día: qué pádel tienes hoy, para recomendarte la sesión */
 /* Hora límite: 6 h después de cuando entrenarías (9:30, o ahora si ya es más tarde) */
 function sixHLimit(now=new Date()){const g=new Date(now);if(g.getHours()+g.getMinutes()/60<9.5)g.setHours(9,30,0,0);
-  const t=new Date(+g+75*6e4+6*36e5);if(t.getMinutes()%30){t.setMinutes(t.getMinutes()<30?30:60,0,0)}else t.setSeconds(0,0);
+  const t=new Date(+g+75*6e4+6*36e5);t.setMinutes(Math.ceil(t.getMinutes()/15)*15,0,0);
+  if(t.getDate()!==now.getDate()||t.getHours()>=23)return "";
   return String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0")}
 function askDayHtml(eyebrow,intro){
   const L=sixHLimit();
@@ -1256,8 +1259,8 @@ function askDayHtml(eyebrow,intro){
     <p style="margin:0;font-weight:700">¿Juegas hoy al pádel?</p>
     <div style="display:flex;flex-direction:column;gap:8px">
       <button class="ghostbtn small" data-act="match-no">No juego hoy</button>
-      <button class="ghostbtn small" data-act="match-yes">Sí, antes de las ${L}</button>
-      <button class="ghostbtn small" data-act="match-later">Sí, a las ${L} o más tarde</button></div>
+      ${L?`<button class="ghostbtn small" data-act="match-yes">Sí, antes de las ${L}</button>
+      <button class="ghostbtn small" data-act="match-later">Sí, a las ${L} o más tarde</button>`:`<button class="ghostbtn small" data-act="match-yes">Sí, hoy juego</button>`}</div>
     <p class="small muted" style="margin:0">Pierna pesada, nunca a menos de 6 horas de jugar.</p></section>`;
 }
 function dailyCard(st){
@@ -1271,7 +1274,9 @@ function dailyCard(st){
   if(ms===undefined&&weekPlanned(st.m)&&!o.ask){ /* ya lo dijiste en el planificador */
     const nx=padOn(now).find(p=>!(p.skip&&p.skip[localKey(now)])&&!padPlayed(p,now)&&new Date(localKey(now)+"T"+p.h+":00")-now>-2*36e5);
     if(nx){const dt=new Date(localKey(now)+"T"+nx.h+":00")-now;ms=dt<6*36e5;later=!ms;planTxt=`Según tu semana, hoy tienes ${nx.name?esc(nx.name):esc(PADK[nx.kind]||"pádel").toLowerCase()} a las ${esc(nx.h)}. `}
-    else{ms=false;later=false;planTxt="Según tu semana, hoy no tienes pádel. "}}
+    else{const ya=padOn(now).find(p=>!(p.skip&&p.skip[localKey(now)])&&!padPlayed(p,now));
+      if(ya)return `<section class="card coach" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow" style="color:var(--ball)">Tu día</div><p style="margin:0">Hoy tenías ${esc(ya.name||(PADK[ya.kind]||"pádel").toLowerCase())} a las ${esc(ya.h)}. Apúntalo o marca «No lo jugué» y ajusto el día. Mientras tanto, nada de pierna pesada.</p></section>`;
+      ms=false;later=false;planTxt="Según tu semana, hoy no tienes pádel. "}}
   if(ms===undefined)return askDayHtml("Tu día",`Hoy toca <b>${esc(d.title)}</b>. Para recomendarte bien:`);
   const chip=`<div><button class="chip" style="background:var(--surface2);color:var(--muted)" data-act="${planTxt?"match-ask":"match-reset"}">${planTxt?"¿Ha cambiado algo? Cuéntamelo":"Cambiar mi respuesta"}</button></div>`;
   const card=(t,body)=>`<section class="card coach" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow" style="color:var(--ball)">${t}</div>${body}${chip}</section>`;
@@ -2114,7 +2119,8 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 /* Si dejas la app abierta y vuelves otro día (o horas después), se repinta con la fecha y la hora de ahora */
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||(P&&P.start))return;
   if(document.querySelector("#layer .sheet,#layer .overlay"))return; /* no cierres nada que tengas abierto */
-  try{render()}catch(e){}});
+  try{const keep=["pre-g","ng-a","ng-b"].map(id=>{const i=document.getElementById(id);return i&&i.value&&i.value!==i.defaultValue?[id,i.value]:null}).filter(Boolean);
+    render();keep.forEach(([id,v])=>{const i=document.getElementById(id);if(i)i.value=v})}catch(e){}}); /* lo que estabas escribiendo (vas a LibreLink a mirarlo) se queda */
 /* Pitido fuerte: onda cuadrada a 2-2,6 kHz (donde el altavoz del iPhone y el oído rinden más), con compresor
    para subir el volumen sin distorsionar. Al acabar: 2 tandas de 3 pitidos largos. Cuenta atrás: un pitido corto. */
 let bus=null;
@@ -2216,7 +2222,7 @@ function undoSet(){
   const mine=S.sets.filter(x=>x.sid===P.sid); if(idx<0||!mine.length)return;
   const last=mine.reduce((a,x)=>new Date(x.t)>=new Date(a.t)?x:a,mine[0]);
   S.sets.splice(S.sets.lastIndexOf(last),1); save();
-  P.hold=null;$("#hold")?.remove();P.restEnd=0;$("#rest")?.remove();$("#finish")?.remove();F=null;
+  keepDraft();P.hold=null;$("#hold")?.remove();P.restEnd=0;$("#rest")?.remove();$("#finish")?.remove();F=null;
   /* el paso de esa serie (por si el orden cambió) */
   let k=idx;if(!(P.steps[k]&&P.steps[k].e.id===last.ex&&P.steps[k].set===last.set)){const j=P.steps.findIndex((s,n)=>n<=idx&&s.e.id===last.ex&&s.set===last.set);if(j>=0){const [m]=P.steps.splice(j,1);P.steps.splice(idx,0,m)}}
   P.i=idx; const st=P.steps[P.i];
@@ -2489,6 +2495,21 @@ function openFinish(partial){
    ${partial?`<button class="ghostbtn small" data-act="fin-back">← Volver a la sesión</button>`:""}
    ${!partial&&S.sets.some(x=>x.sid===P.sid)?`<button class="ghostbtn small" data-act="undo-set">↶ Corregir la última serie</button>`:""}</div>`;
   $("#layer").appendChild(el);
+  restoreDraft();
+}
+/* Si vuelves a la sesión desde la hoja de cierre, lo que ya habías escrito se conserva */
+function keepDraft(){if(!P||!F||!$("#finish"))return;
+  P.draft={rpe:F.rpe,pain:{...F.pain},reason:F.reason,fu:{...FU},note:$("#f-note").value,knee:$("#f-knee").value,gb:$("#f-gb")?.value||"",gl:$("#f-gl").value,t:Date.now()}}
+function restoreDraft(){const d=P&&P.draft;if(!d)return;
+  F.rpe=d.rpe;F.pain={...d.pain};F.reason=d.reason;
+  const ng=sesGels().length;FU={gel:ng?Math.max(Math.min(3,ng),d.fu.gel||0):d.fu.gel,fruit:d.fu.fruit};
+  $("#f-note").value=d.note;$("#f-knee").value=d.knee;$("#f-knee-v").textContent=d.knee;
+  if($("#f-gb"))$("#f-gb").value=d.gb;
+  if(Date.now()-d.t<6e5)$("#f-gl").value=d.gl; /* una glucosa final de hace más de 10 minutos ya no vale */
+  document.querySelectorAll("#finish [data-rpe]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.rpe===F.rpe));
+  $("#rpe-txt").innerHTML=rpeScale(F.rpe);$("#f-load").textContent=F.rpe*(parseInt($("#f-min").value,10)||F.mins);
+  document.querySelectorAll("#finish [data-reason]").forEach(b=>{const on=b.dataset.reason===F.reason;b.style.background=on?"var(--warn)":"var(--surface)";b.style.color=on?"var(--ink)":"var(--muted)"});
+  pzPaint();fuelPaint();
 }
 /* Molestias por zona (además de la rodilla): en pádel lo más típico es el codo, y después hombro, lumbar y gemelo */
 const PAINZ=[{k:"codo",n:"Codo",tip:"cuida el agarre fuerte y el revés; si dura más de una semana, que lo vea tu fisio."},{k:"hombro",n:"Hombro",tip:"si molesta, nada de press por encima de la cabeza ni remates fuertes; si dura más de una semana, que lo vea tu fisio."},{k:"lumbar",n:"Lumbar",tip:"baja el peso del rumano y la sentadilla, y prioriza la movilidad; si dura más de una semana, que lo vea tu fisio."},{k:"gemelo",n:"Gemelo / Aquiles",tip:"sin saltos ni sprints hasta que no moleste; si dura más de una semana, que lo vea tu fisio."}];
@@ -2834,7 +2855,7 @@ const FAILS=[
  {k:"globo",n:"Retroceder al globo",r:"El bloque «Pies rápidos al globo» de la A y la D: brazos arriba, de lado y pasitos cortos hacia atrás, y «volea o globo» con el modo reacción. Si se repite, te subo una serie. Díselo también a tu entrenador en la próxima clase."},
  {k:"pared",n:"Frenar y salir de la pared",r:"Frenadas y cambios de dirección: los de la D. Si se repite, te subo una serie de frenadas y de media vuelta."},
  {k:"lateral",n:"Desplazamiento lateral",r:"Patinador y salidas laterales (A y D). Fíjate en el split-step: el saltito justo cuando golpea el rival."},
- {k:"aire",n:"Bandeja y remate",r:"El remate tiene tres motores: piernas (el salto), giro del tronco (lanzamientos y landmine de la B) y hombro (push press de la B y el bloque de hombro de la C). El remate por 3 o por 4 es sobre todo técnica: trabájalo con tu entrenador; aquí ponemos el motor. Si se repite, te subo una serie del lanzamiento por encima de la cabeza."},
+ {k:"aire",n:"Bandeja y remate",r:"El remate tiene tres motores: piernas (el salto), giro del tronco (lanzamientos y landmine de la B) y hombro (push press de la B y el bloque de hombro de la C). El remate por 3 o por 4 es sobre todo técnica: trabájalo con tu entrenador; aquí ponemos el motor. Si se repite, te subo una serie de los lanzamientos con balón."},
  {k:"final",n:"Cansancio al final",r:"Resistencia: el intervalo en bici de la D. Si se repite, mira también tu glucosa y cómo dormiste: con la glucosa baja te cansas antes."},
  {k:"rodilla",n:"Rodilla",r:"Si molesta dos partidos seguidos, quitamos saltos y frenadas esa semana y que la vea tu fisio."},
  {k:"brazo",n:"Codo u hombro",r:"El bloque de codo y hombro de la C, cada semana sin falta. Si duele al golpear, que lo vea tu fisio."},
@@ -2844,8 +2865,13 @@ let PL={kind:"Partido",res:null,legs:null,move:null,fails:[],edit:null,pain:{}};
 const PLZ=[{k:"rodilla",n:"Rodilla"},...PAINZ.map(z=>({k:z.k,n:z.n}))];
 function openPadelLog(editId,pre){
   document.querySelector("#padellog")?.remove();
+  if(!editId&&!pre){const n=new Date(),k=localKey(n);pre=plannedPending(n,true).filter(x=>x.d===k&&n-new Date(k+"T"+x.h+":00")<5*36e5).at(-1)} /* «Apuntar pádel» justo después de lo planificado: sale ya relleno */
   const w0=editId?S.health.workouts.find(x=>x.id===editId):null, now=new Date();
   const w=w0||(pre?{kind:pre.kind,start:new Date(pre.d+"T"+(pre.h||"10:00")+":00").toISOString(),minutes:+pre.min||90,name:pre.name||null,gBefore:pre.gPre??null}:null), st=w?new Date(w.start):null;
+  const gPlan=(()=>{const t=st?+st:Date.now()-2*36e5,k=localKey(new Date(t));
+    const o=[...(S.pad||[]),...(S.comps||[])].find(o=>{if(!(o.gPre&&o.gPre[k]))return false;const at=+new Date(k+"T"+(o.h||"10:00")+":00");
+      return Math.abs(at-t)<3*36e5&&!S.health.workouts.some(m=>m.padel&&m.src==="manual"&&m.id!==editId&&Math.abs(new Date(m.start)-at)<3*36e5)});
+    return o?o.gPre[k].v:null})(); /* la glucosa que apuntaste antes de jugar */
   FU={gel:w?.fuel?.gel??null,fruit:w?.fuel?.fruit==null?null:(w.fuel.fruit?1:0)};
   PL={kind:w?padelKind(w):"Partido",res:w?.res??null,legs:w?.legs??null,move:w?.move??null,fails:(w?.fails||[]).slice(),edit:w0?w0.id:null,plan:pre?pre.ref:null,name:w?.name||null,pain:{...(w?.pain||{})}};
   const g=new Date(+now-2*36e5), d=st?localKey(st):dayKey(g), hh=st?`${String(st.getHours()).padStart(2,"0")}:${String(st.getMinutes()).padStart(2,"0")}`:String(g.getHours()).padStart(2,"0")+":00"; /* por defecto, hace 2 h (de madrugada, anoche) */
@@ -2860,7 +2886,7 @@ function openPadelLog(editId,pre){
      <div class="field"><label for="pl-m">Minutos</label><input id="pl-m" inputmode="numeric" value="${w?w.minutes:90}"></div></div>
    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
      <div class="field"><label for="pl-r">Esfuerzo 1-10</label><input id="pl-r" inputmode="numeric" placeholder="7" value="${val(w?.rpe)}"></div>
-     <div class="field"><label for="pl-gb">Glucosa antes *</label><input id="pl-gb" inputmode="numeric" placeholder="mg/dL" value="${val(w?.gBefore)}"></div>
+     <div class="field"><label for="pl-gb">Glucosa antes *</label><input id="pl-gb" inputmode="numeric" placeholder="mg/dL" value="${val(w?.gBefore??gPlan)}"></div>
      <div class="field"><label for="pl-ga">Glucosa después *</label><input id="pl-ga" inputmode="numeric" placeholder="mg/dL" value="${val(w?.gAfter)}"></div></div>
    <div id="pl-rs">${rpeScale(+(w&&w.rpe)||0,1)}</div>
    <p class="small muted" style="margin:0">* Obligatorio para guardar: glucosa antes y después, gel y fruta. La ves en el historial de LibreLink.</p>
@@ -2940,7 +2966,7 @@ function padelInsightsCard(){
     ${logs.length<3?`<p class="small muted" style="margin:0">Llevas ${logs.length} ${logs.length===1?"partido":"partidos"} con diario. Con 3 empiezo a sacar conclusiones.</p>`:""}
     ${top.length?top.map(t=>`<div class="small"><b>${esc(t.n)}</b> <span class="muted">· ${t.cnt===1?"1 partido":t.cnt+" partidos"} de ${logs.length}</span><div style="color:var(--text)">${esc(t.r)}</div></div>`).join(""):logs.length>=3?'<p class="small" style="margin:0;color:var(--ok)">No has marcado fallos físicos: el gimnasio va en la buena dirección.</p>':""}
     ${legsTxt?`<p class="small" style="margin:0">${legsTxt}</p>`:""}
-    ${gd?`<p class="small" style="margin:0">💧 ${gd}${gC.length>=2&&gA.length>=2?" Por eso en competición la app te avisa distinto: con los nervios sube y después puede bajar.":""}</p>`:""}
+    ${gd?`<p class="small" style="margin:0">💧 ${gd}</p>`:""}
     ${pendHtml}
     <button class="ghostbtn small" data-act="padel-log">🎾 Apuntar pádel</button></section>`;
 }
@@ -3042,9 +3068,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.11.29d";
+const APP_VERSION="2026.11.29e";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🛠️","Revisión nocturna: la glucosa que apuntas antes de jugar sale puesta al apuntar el partido; volver a la sesión ya no borra lo escrito; un partido de la mañana sin apuntar no te manda hacer pierna; y varios arreglos más pequeños.","2026.11.29e"],
  ["🎾","También en el pádel: para guardar un partido o clase hay que poner la glucosa antes y después y decir si tomaste gel y fruta.","2026.11.29d"],
  ["🩸","La glucosa ahora es obligatoria en los entrenos: sin ella no se puede empezar, y para guardar la sesión hay que poner la glucosa al terminar y decir si tomaste gel y fruta. Si cierras la app y la sesión se guarda sola, Hoy te pide la glucosa que faltó.","2026.11.29c"],
  ["🎾","Lo que apuntas en el diario de partidos mueve el gimnasio: si un fallo se repite (bandeja y remate, globo, primer paso, pared…), te subo una serie del ejercicio que lo trabaja, y la sesión te dice por qué.","2026.11.29b"],
@@ -3052,7 +3079,7 @@ const CHANGELOG=[
  ["🩸","Hora y media antes de un partido o competición planificado, Hoy te pide la glucosa en un toque. Al apuntar el partido ya sale puesta.","2026.11.29b"],
  ["🏋️","Si una serie te sale muy fácil (3 o más repeticiones por encima de lo que tocaba), la siguiente ya sube de peso. Si llegas al fallo cuando no tocaba, baja.","2026.11.29b"],
  ["🦵","Si llevas mucha más carga de la habitual o las piernas flojas en los partidos, Hoy te propone la versión corta. Y al apuntar un partido puedes marcar molestias (rodilla, lumbar, codo…).","2026.11.29b"],
- ["💧","En Progreso, tu glucosa en competición y en amistosos por separado: en competición te sube y en amistosos te baja.","2026.11.29b"],
+ ["💧","En Progreso, tu glucosa en competición y en amistosos por separado.","2026.11.29b"],
  ["🛠️","Revisión a fondo con 9 agentes: sin zoom al tocar los campos, los avisos ya no quedan tapados, el informe se imprime entero, el planificador ya no sale con la última clase puesta, te avisa si olvidas «Añadir» y te pregunta antes de borrar. También corrige la regla de las 6 h antes de jugar, el peso sugerido en casos raros, la glucosa vieja en Hoy y los geles de una sesión sin cerrar.","2026.11.29b"],
  ["🏠","Sesión «En casa» con tu material: flexiones en la plancha (asas en los huecos azules, mejor para la muñeca) y rueda de abdominales con codos, que te sostiene el cuerpo en el remate.","2026.11.29a"],
  ["🛠️","Arreglado: al apuntar un partido (o en cualquier ventana), deslizar el dedo movía la pantalla principal de debajo. Ahora solo se mueve la ventana, y con el teclado abierto se ajusta a lo que ves.","2026.11.28d"],
@@ -3187,9 +3214,9 @@ document.addEventListener("click",e=>{
     case "exit":openExit();break;
     case "exit-partial":$("#exit")?.remove();openFinish(true);break;
     case "exit-discard":if(S.sets.some(x=>x.sid===P.sid)&&!confirm("¿Descartar la sesión y borrar las series que ya apuntaste?"))break;S.sessions=S.sessions.filter(s=>s.id!==P.sid);S.sets=S.sets.filter(s=>s.sid!==P.sid);save();closePlayer();render();break;
-    case "exit-cancel":$("#exit")?.remove();break;
+    case "exit-cancel":$("#exit")?.remove();if(P)P.lastTap=performance.now();break;
     case "save":saveSession();break;
-    case "fin-back":$("#finish")?.remove();F=null;break;
+    case "fin-back":keepDraft();$("#finish")?.remove();F=null;if(P)P.lastTap=performance.now();break;
     case "needg-save":case "needg-skip":{const s=S.sessions.find(x=>x.id===t.dataset.id);if(!s)break;
       if(t.dataset.act==="needg-save"){const v=q=>parseFloat((($(q)?.value)||"").replace(",",".")),ok=x=>x>=20&&x<=600,a=v("#ng-a"),b=$("#ng-b")?v("#ng-b"):null;
         if(!ok(a)||($("#ng-b")&&!ok(b))){toast("Escribe la glucosa, entre 20 y 600");break}s.gAfter=a;if(b!=null)s.gBefore=b}
@@ -3272,7 +3299,7 @@ document.addEventListener("click",e=>{
     case "pp-log":{const x=plannedPending().find(y=>y.ref===t.dataset.ref&&y.d===t.dataset.d);if(x)openPadelLog(null,x);break}
     case "pp-skip":{const it=(S.pad||[]).find(x=>x.id===t.dataset.ref)||(S.comps||[]).find(x=>x.id===t.dataset.ref);if(it){(it.skip=it.skip||{})[t.dataset.d]=true;save();render();toast("Vale, no cuenta")}break}
     case "pln-close":$("#planner")?.remove();render();break;
-    case "pln-day":case "pln-kind":{if(t.dataset.act==="pln-day")PLN.wd=+t.dataset.wd;else PLN.kind=t.dataset.k;PLN.dirty=true;
+    case "pln-day":case "pln-kind":{if(t.dataset.act==="pln-day")PLN.wd=+t.dataset.wd;else{if(PLN.kind!==t.dataset.k)PLN.dirty=true;PLN.kind=t.dataset.k}
       if($("#pln-h"))PLN.h=$("#pln-h").value||PLN.h;if($("#pln-m"))PLN.min=$("#pln-m").value||PLN.min;if($("#pln-n"))PLN.name=$("#pln-n").value;drawPlanner();break}
     case "pln-add":plannerAdd();break;
     case "pln-del":{const id=t.dataset.id,it=[...(S.pad||[]),...(S.comps||[])].find(x=>x.id===id);if(it&&!confirm(`¿Quitar ${it.name||PADK[it.kind]||"esto"} de tu semana?`))break;S.pad=(S.pad||[]).filter(x=>x.id!==id);S.comps=(S.comps||[]).filter(x=>x.id!==id);save();drawPlanner();break}
@@ -3304,7 +3331,7 @@ document.addEventListener("click",e=>{
     case "rep-close":$("#report")?.remove();break;
     case "rep-print":window.print();break;
     case "day-close":$("#dayview")?.remove();break;
-    case "day-swap":if(playedToday()||compOn(new Date())){toast(compOn(new Date())?"Hoy compites: hoy no toca gimnasio":"Hoy ya jugaste: hoy no toca gimnasio");break}setDayOpt("autoSwap",false);setDayOpt("swap",t.dataset.id);$("#dayview")?.remove();tab="hoy";render();window.scrollTo(0,0);toast("Hoy haces esta sesión");break;
+    case "day-swap":if(weekState().doneToday){toast("Hoy ya has hecho gimnasio");break}if(playedToday()||compOn(new Date())){toast(compOn(new Date())?"Hoy compites: hoy no toca gimnasio":"Hoy ya jugaste: hoy no toca gimnasio");break}setDayOpt("autoSwap",false);setDayOpt("swap",t.dataset.id);$("#dayview")?.remove();tab="hoy";render();window.scrollTo(0,0);toast("Hoy haces esta sesión");break;
     case "day-unswap":setDayOpt("autoSwap",false);setDayOpt("swap",null);$("#dayview")?.remove();tab="hoy";render();window.scrollTo(0,0);break;
     case "toggle-short":setDayOpt("short",!effShort());render();break;
   }
