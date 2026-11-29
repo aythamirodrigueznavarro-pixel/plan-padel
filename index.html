@@ -1451,6 +1451,7 @@ function renderHoy(){
    <header style="padding-top:8px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div><div class="eyebrow">${now.toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})}</div><h1 class="big">Hoy</h1></div><button class="iconbtn" data-act="settings" aria-label="Ajustes y novedades" style="font-size:20px">⚙︎</button></header>
    ${phaseBar()}
    ${resumeCard()}
+   ${needGCard()}
    ${preMatchCard()}
    ${plannedLogCard()}
    ${coachClassCard()}
@@ -1953,6 +1954,7 @@ function activeMinutes(start,ts,now=Date.now()){
 function closeAsPartial(o){const ts=S.sets.filter(x=>x.sid===o.id).map(x=>+new Date(x.t));
   if(!ts.length){S.sessions=S.sessions.filter(x=>x.id!==o.id);save();return}
   o.status="parcial";o.minutes=activeMinutes(+new Date(o.start),ts,Math.max(...ts));o.rpe=o.rpe||6;
+  if((GYM_IDS.includes(o.dayId)||o.dayId==="D-act"||o.dayId==="H")&&o.gAfter==null)o.needG=true;
   if(o.gels&&o.gels.length&&!o.fuel)o.fuel={gel:Math.min(3,o.gels.length),fruit:null}; /* el gel que apuntaste también cuenta aunque no cerraras la sesión */
   save()}
 function resumeSession(finish){
@@ -1968,6 +1970,15 @@ function resumeSession(finish){
   const done=doneSt.length; P.i=Math.min(done,P.steps.length-1); P.vals=prefill(P.steps[P.i]);
   P.lastTap=performance.now(); drawPlayer(); P.timer=setInterval(tick,250); audioUnlock(); keepAwake();
   if(finish||done>=P.steps.length)openFinish(done<P.steps.length);
+}
+/* Sesión que se guardó sola (cerraste la app y no volviste): te pido la glucosa que faltó */
+function needGCard(){
+  const s=S.sessions.filter(x=>x.needG&&Date.now()-new Date(x.start)<48*36e5).at(-1);if(!s)return "";
+  const st=new Date(s.start), nb=s.gBefore==null;
+  return `<section class="card" style="display:flex;flex-direction:column;gap:10px;border:1px solid var(--warn)"><div class="eyebrow" style="color:var(--warn)">Falta tu glucosa</div>
+   <p class="small" style="margin:0"><b>${esc(s.title)}</b> (${sameDay(st,new Date())?"hoy":st.toLocaleDateString("es-ES",{weekday:"long",day:"numeric"})} a las ${st.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}) se guardó sin cerrarla. Míralo en el historial de LibreLink.</p>
+   <div style="display:grid;grid-template-columns:${nb?"1fr 1fr":"1fr"};gap:8px">${nb?`<div class="field"><label for="ng-b">Antes</label><input id="ng-b" inputmode="numeric" placeholder="mg/dL"></div>`:""}<div class="field"><label for="ng-a">Al terminar</label><input id="ng-a" inputmode="numeric" placeholder="mg/dL"></div></div>
+   <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px"><button class="ballbtn" style="font-size:16px;padding:11px" data-act="needg-save" data-id="${esc(s.id)}">Apuntar</button><button class="ghostbtn small" data-act="needg-skip" data-id="${esc(s.id)}">No la sé</button></div></section>`;
 }
 function resumeCard(){
   const s=openSession(); if(!s)return "";
@@ -2043,7 +2054,7 @@ function drawPre(){
    <div class="eyebrow">Antes de empezar</div>
    <h2 class="exname">${esc(P.day.title)}</h2>
    <div class="card" style="padding:20px;margin:8px 0 18px">
-     <div style="color:var(--ball);font-weight:600">${ICON.drop} Glucosa ahora</div>
+     <div style="color:var(--ball);font-weight:600">${ICON.drop} Glucosa ahora · obligatoria</div>
      <div style="display:flex;align-items:baseline;gap:8px"><input id="g-pre" inputmode="numeric" enterkeyhint="done" placeholder="—" value="${esc(P.gText)}" aria-label="Glucosa en mg/dL" style="background:none;border:0;outline:0;font:700 56px var(--body);width:170px;font-variant-numeric:tabular-nums"><span class="muted" style="font-weight:600">mg/dL</span></div>
      <p class="small muted" style="margin:4px 0 0">${P.gText&&P.gText===P.gAuto?"Leída de Salud. ":P.gText?"":"Escríbela si no la ha importado el atajo. "}¿Y la flecha del Libre?</p>
      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px">${GTR.map(x=>`<button data-act="gtr" data-k="${x.k}" aria-pressed="${P.gTrend===x.k}" aria-label="${x.t}" style="padding:8px 0;border-radius:10px;font:700 20px var(--body);background:${P.gTrend===x.k?"var(--ball)":"var(--surface2)"};color:${P.gTrend===x.k?"var(--ballInk)":"var(--text)"}">${x.a}</button>`).join("")}</div>
@@ -2053,7 +2064,7 @@ function drawPre(){
    <div style="margin:-6px 0 14px">${endoBox("gym")}</div>
    ${lastNoteHtml()}
    ${readinessBlock()}
-   <p class="small muted" style="margin:0 0 6px;text-align:center">La encuesta es opcional: si tienes prisa, dale a Empezar.</p>
+   <p class="small muted" style="margin:0 0 6px;text-align:center">Sin la glucosa no se puede empezar. La encuesta sí es opcional.</p>
    </div>
    <button class="ballbtn" data-act="go" style="margin-top:8px">Empezar</button>
   </div></div>`;
@@ -2061,11 +2072,11 @@ function drawPre(){
 }
 function go(){
   let gv=parseFloat(($("#g-pre").value||"").replace(",","."));
-  if(isFinite(gv)&&(gv<20||gv>600)){toast("La glucosa va en mg/dL (por ejemplo 120): no la he guardado");gv=NaN}
+  if(!(gv>=20&&gv<=600)){toast(isFinite(gv)?"La glucosa va en mg/dL, entre 20 y 600":"Antes de empezar, mide y escribe tu glucosa");const i=$("#g-pre"),sc=$("#layer .overlay .scroll");if(sc)sc.scrollTop=0;i.focus();return}
   P.start=Date.now();
   P.sid="s"+P.start;
   const rr=readiness(P.rd||{});
-  S.sessions.push({id:P.sid,dayId:P.day.id,part:P.day.part||null,title:P.day.title,start:new Date(P.start).toISOString(),minutes:0,rpe:0,status:"en curso",short:!!P.day.short,extra:!!P.day.extra,gBefore:isFinite(gv)?gv:null,gTrend:P.gTrend||null,ready:rr?{...P.rd,sc:Math.round(rr.sc*10)/10,lvl:rr.lvl}:null,
+  S.sessions.push({id:P.sid,dayId:P.day.id,part:P.day.part||null,title:P.day.title,start:new Date(P.start).toISOString(),minutes:0,rpe:0,status:"en curso",short:!!P.day.short,extra:!!P.day.extra,gBefore:gv,gTrend:P.gTrend||null,ready:rr?{...P.rd,sc:Math.round(rr.sc*10)/10,lvl:rr.lvl}:null,
     mo:(()=>{const o=dayOpts();return {matchSoon:o.matchSoon,matchLater:o.matchLater,compete:effCompete()}})(),bl:P.day.blocks.map(b=>b.id)}); /* para retomarla igual */
   save(); P.lastTap=performance.now(); drawPlayer(); /* un doble toque en «Empezar» no apunta la primera serie */
   P.timer=setInterval(tick,250);
@@ -2454,6 +2465,7 @@ function openFinish(partial){
   F={rpe:rr?Math.round((rr[0]+rr.at(-1))/2):3,partial,reason:null,mins,pain:{}}; {const ng=sesGels().length;FU={gel:ng?Math.min(3,ng):null,fruit:null}}
   const gymS=!!P.day&&(GYM_IDS.includes(P.day.id)||P.day.id==="D-act"||P.day.id==="H"); /* calentamiento de partido y movilidad: el pádel se apunta aparte */
   const s0=S.sessions.find(x=>x.id===P.sid), noGB=gymS&&(!s0||s0.gBefore==null); /* si se te olvidó al empezar, aquí la pones */
+  F.gym=gymS;
   $("#finish")?.remove();
   const el=document.createElement("div"); el.className="sheet"; el.id="finish";
   el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Cerrar la sesión">
@@ -2463,10 +2475,10 @@ function openFinish(partial){
      <div id="rpe-txt">${rpeScale(F.rpe)}</div></div>
    <div style="display:grid;grid-template-columns:${noGB?"1fr 1fr 1fr":"1fr 1fr"};gap:10px">
      <div class="field"><label for="f-min">Minutos</label><input id="f-min" inputmode="numeric" value="${mins}"></div>
-     ${noGB?`<div class="field"><label for="f-gb">Glucosa antes</label><input id="f-gb" inputmode="numeric" placeholder="mg/dL"></div>`:""}
-     <div class="field"><label for="f-gl">Glucosa después</label><input id="f-gl" inputmode="numeric" placeholder="mg/dL"></div></div>
-   ${noGB?`<p class="small muted" style="margin:-4px 0 0">No pusiste la glucosa al empezar: si la sabes, apúntala aquí.</p>`:""}
-   ${gymS?fuelHtml():""}
+     ${noGB?`<div class="field"><label for="f-gb">Glucosa antes *</label><input id="f-gb" inputmode="numeric" placeholder="mg/dL"></div>`:""}
+     <div class="field"><label for="f-gl">Glucosa después${gymS?" *":""}</label><input id="f-gl" inputmode="numeric" placeholder="mg/dL"></div></div>
+   ${noGB?`<p class="small muted" style="margin:-4px 0 0">No quedó apuntada la glucosa del principio: ponla aquí (la ves en el historial de LibreLink).</p>`:""}
+   ${gymS?`${fuelHtml()}<p class="small muted" style="margin:-8px 0 0">* Obligatorio para guardar: la glucosa, el gel y la fruta.</p>`:""}
    <div class="field"><label style="display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--text)">No la he terminado <input type="checkbox" id="f-partial" ${partial?"checked":""} style="width:22px;height:22px;accent-color:#3f7df4"></label>
      <div id="reasons" class="chips" style="margin-top:10px;${partial?"":"display:none"}">${["Sin tiempo","Cansado","Me encuentro mal","Sin material","Molestia"].map(r=>`<button class="chip" data-reason="${r}" style="background:var(--surface);color:var(--muted)">${r}</button>`).join("")}</div></div>
    <div class="field"><label for="f-knee">Rodilla derecha: molestia de 0 (nada) a 10</label><div style="display:flex;align-items:center;gap:12px"><input type="range" id="f-knee" min="0" max="10" step="1" value="0" style="flex:1;accent-color:#3f7df4"><b id="f-knee-v" class="num" style="font:700 24px var(--body);min-width:28px;text-align:right">0</b></div></div>
@@ -2474,6 +2486,7 @@ function openFinish(partial){
    <div class="field"><label for="f-note">Notas</label><textarea id="f-note" rows="2" placeholder="Molestias, sensaciones, qué ejercicio te costó…"></textarea></div>
    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="small muted">Carga de la sesión</span><span><b id="f-load" class="num" style="font:700 34px var(--body)">${F.rpe*mins}</b> <span class="small muted">UA</span></span></div>
    <button class="ballbtn" data-act="save">Guardar sesión</button>
+   ${partial?`<button class="ghostbtn small" data-act="fin-back">← Volver a la sesión</button>`:""}
    ${!partial&&S.sets.some(x=>x.sid===P.sid)?`<button class="ghostbtn small" data-act="undo-set">↶ Corregir la última serie</button>`:""}</div>`;
   $("#layer").appendChild(el);
 }
@@ -2512,6 +2525,13 @@ function saveSession(){
   const gl=parseFloat(($("#f-gl").value||"").replace(",",".")), gb=$("#f-gb")?parseFloat(($("#f-gb").value||"").replace(",",".")):NaN;
   const okG=v=>isFinite(v)&&v>=20&&v<=600;
   if(($("#f-gl").value.trim()&&!okG(gl))||($("#f-gb")&&$("#f-gb").value.trim()&&!okG(gb))){toast("La glucosa va en mg/dL, entre 20 y 600");return}
+  if(F.gym){ /* en los entrenos no se guarda sin glucosa antes y después, gel y fruta */
+    const miss=(sel,msg)=>{toast(msg);const el=$(sel);if(el){el.scrollIntoView({block:"center"});if(el.tagName==="INPUT")el.focus()}};
+    if($("#f-gb")&&!okG(gb))return miss("#f-gb","Falta la glucosa de antes");
+    if(!okG(gl))return miss("#f-gl","Falta la glucosa de después: mírala y escríbela");
+    if(FU.gel==null)return miss("#finish [data-act=fuel][data-k=gel]","Dime si tomaste gel (o «No»)");
+    if(FU.fruit==null)return miss("#finish [data-act=fuel][data-k=fruit]","Dime si comiste fruta (o «No»)");
+  }
   if(okG(gb))s.gBefore=gb;
   Object.assign(s,{fuel:$("[data-act=fuel]")?fuelOut():null,minutes:mins,rpe:F.rpe,status:$("#f-partial").checked?"parcial":"completa",reason:$("#f-partial").checked?F.reason:null,gAfter:okG(gl)?gl:null,note:$("#f-note").value.trim(),knee:+$("#f-knee").value,pain:Object.keys(F.pain).length?{...F.pain}:null});
   save(); const sm=sessionSummary(s); closePlayer(); render(); showSummary(sm); setTimeout(()=>checkBadges(),4200);
@@ -3015,9 +3035,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.11.29b";
+const APP_VERSION="2026.11.29c";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🩸","La glucosa ahora es obligatoria en los entrenos: sin ella no se puede empezar, y para guardar la sesión hay que poner la glucosa al terminar y decir si tomaste gel y fruta. Si cierras la app y la sesión se guarda sola, Hoy te pide la glucosa que faltó.","2026.11.29c"],
  ["🎾","Lo que apuntas en el diario de partidos mueve el gimnasio: si un fallo se repite (bandeja y remate, globo, primer paso, pared…), te subo una serie del ejercicio que lo trabaja, y la sesión te dice por qué.","2026.11.29b"],
  ["📋","Antes de tu clase con el entrenador, Hoy te enseña lo que más te ha fallado en los últimos partidos, con un botón para copiárselo.","2026.11.29b"],
  ["🩸","Hora y media antes de un partido o competición planificado, Hoy te pide la glucosa en un toque. Al apuntar el partido ya sale puesta.","2026.11.29b"],
@@ -3160,6 +3181,11 @@ document.addEventListener("click",e=>{
     case "exit-discard":if(S.sets.some(x=>x.sid===P.sid)&&!confirm("¿Descartar la sesión y borrar las series que ya apuntaste?"))break;S.sessions=S.sessions.filter(s=>s.id!==P.sid);S.sets=S.sets.filter(s=>s.sid!==P.sid);save();closePlayer();render();break;
     case "exit-cancel":$("#exit")?.remove();break;
     case "save":saveSession();break;
+    case "fin-back":$("#finish")?.remove();F=null;break;
+    case "needg-save":case "needg-skip":{const s=S.sessions.find(x=>x.id===t.dataset.id);if(!s)break;
+      if(t.dataset.act==="needg-save"){const v=q=>parseFloat((($(q)?.value)||"").replace(",",".")),ok=x=>x>=20&&x<=600,a=v("#ng-a"),b=$("#ng-b")?v("#ng-b"):null;
+        if(!ok(a)||($("#ng-b")&&!ok(b))){toast("Escribe la glucosa, entre 20 y 600");break}s.gAfter=a;if(b!=null)s.gBefore=b}
+      delete s.needG;save();render();break}
     case "import":openImport();break;
     case "imp-close":$("#imp")?.remove();break;
     case "imp-paste":(async()=>{try{const txt=await navigator.clipboard.readText();if(!txt){$("#imp-err").textContent="El portapapeles está vacío: ejecuta antes el atajo.";return}const err=importHealth(txt);if(err){$("#imp-err").textContent=err}else{$("#imp")?.remove();render()}}catch(e){$("#imp-err").textContent="El iPhone no ha dejado leer el portapapeles. Abre «Si el botón no funciona» y pégalo a mano."}})();break;
