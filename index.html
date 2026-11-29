@@ -2860,10 +2860,10 @@ function openPadelLog(editId,pre){
      <div class="field"><label for="pl-m">Minutos</label><input id="pl-m" inputmode="numeric" value="${w?w.minutes:90}"></div></div>
    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
      <div class="field"><label for="pl-r">Esfuerzo 1-10</label><input id="pl-r" inputmode="numeric" placeholder="7" value="${val(w?.rpe)}"></div>
-     <div class="field"><label for="pl-gb">Glucosa antes</label><input id="pl-gb" inputmode="numeric" placeholder="mg/dL" value="${val(w?.gBefore)}"></div>
-     <div class="field"><label for="pl-ga">Glucosa después</label><input id="pl-ga" inputmode="numeric" placeholder="mg/dL" value="${val(w?.gAfter)}"></div></div>
+     <div class="field"><label for="pl-gb">Glucosa antes *</label><input id="pl-gb" inputmode="numeric" placeholder="mg/dL" value="${val(w?.gBefore)}"></div>
+     <div class="field"><label for="pl-ga">Glucosa después *</label><input id="pl-ga" inputmode="numeric" placeholder="mg/dL" value="${val(w?.gAfter)}"></div></div>
    <div id="pl-rs">${rpeScale(+(w&&w.rpe)||0,1)}</div>
-   <p class="small muted" style="margin:0">Si importas la glucosa de LibreView, las de antes y después no hacen falta: la app las saca del sensor.</p>
+   <p class="small muted" style="margin:0">* Obligatorio para guardar: glucosa antes y después, gel y fruta. La ves en el historial de LibreLink.</p>
    ${fuelHtml()}
    <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px">
      <div style="font-weight:700">Cómo fue <span class="small muted" style="font-weight:500">· 20 segundos, opcional</span></div>
@@ -2888,6 +2888,13 @@ function savePadelLog(){
   const rec={type:"Pádel · "+PL.kind,kind:PL.kind,padel:true,start:st.toISOString(),minutes:m,rpe:n($("#pl-r").value),gBefore:ng($("#pl-gb").value),gAfter:ng($("#pl-ga").value),
     res:PL.res,legs:PL.legs,move:PL.move,fails:PL.fails.slice(),note:($("#pl-note").value||"").trim()||null,name:PL.name||null,fuel:fuelOut(),pain:Object.keys(PL.pain||{}).length?{...PL.pain}:null};
   const w=PL.edit&&S.health.workouts.find(x=>x.id===PL.edit);
+  if(!w||Date.now()-st<48*36e5){ /* no se guarda sin glucosa, gel y fruta; solo se libra el repaso de un partido viejo */
+    const miss=(sel,msg)=>{toast(msg);const el=$(sel);if(el){el.scrollIntoView({block:"center"});if(el.tagName==="INPUT")el.focus()}};
+    if(rec.gBefore==null&&gAt(+st)==null)return miss("#pl-gb","Falta la glucosa de antes");
+    if(rec.gAfter==null&&gAt(+st+m*6e4)==null)return miss("#pl-ga","Falta la glucosa de después");
+    if(FU.gel==null)return miss("#padellog [data-act=fuel][data-k=gel]","Dime si tomaste gel (o «No»)");
+    if(FU.fruit==null)return miss("#padellog [data-act=fuel][data-k=fruit]","Dime si comiste fruta (o «No»)");
+  }
   let wid=w?w.id:"m"+st.getTime()+Math.random().toString(36).slice(2,6); /* único aunque apuntes dos partidos a la misma hora */
   if(w)Object.assign(w,rec);else S.health.workouts.push({id:wid,src:"manual",...rec});
   if(PL.plan){const it=(S.pad||[]).find(x=>x.id===PL.plan)||(S.comps||[]).find(x=>x.id===PL.plan);if(it)(it.logged=it.logged||{})[localKey(st)]=wid}
@@ -3035,9 +3042,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.11.29c";
+const APP_VERSION="2026.11.29d";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🎾","También en el pádel: para guardar un partido o clase hay que poner la glucosa antes y después y decir si tomaste gel y fruta.","2026.11.29d"],
  ["🩸","La glucosa ahora es obligatoria en los entrenos: sin ella no se puede empezar, y para guardar la sesión hay que poner la glucosa al terminar y decir si tomaste gel y fruta. Si cierras la app y la sesión se guarda sola, Hoy te pide la glucosa que faltó.","2026.11.29c"],
  ["🎾","Lo que apuntas en el diario de partidos mueve el gimnasio: si un fallo se repite (bandeja y remate, globo, primer paso, pared…), te subo una serie del ejercicio que lo trabaja, y la sesión te dice por qué.","2026.11.29b"],
  ["📋","Antes de tu clase con el entrenador, Hoy te enseña lo que más te ha fallado en los últimos partidos, con un botón para copiárselo.","2026.11.29b"],
