@@ -187,6 +187,10 @@ nav.tabs button[aria-selected="true"]{color:var(--ball)}
   #report section{break-inside:avoid}
 }
 .sheet .panel>*{flex-shrink:0}
+/* iPhone: la ventana ocupa solo lo visible (también con el teclado abierto) y su scroll no pasa a la página de debajo */
+.sheet{top:var(--vvt,0px);bottom:auto;height:var(--vvh,100%)}
+.sheet .panel{max-height:min(92dvh,calc(var(--vvh,100dvh) - 12px));-webkit-overflow-scrolling:touch}
+.sheet .panel,.scroll,.summary,.report{overscroll-behavior:contain}
 .field input[type=date],.field input[type=time]{font-size:17px!important;font-weight:600!important;min-width:0;width:100%}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -2898,9 +2902,21 @@ function openReport(){
 }
 
 /* ============ NOVEDADES Y AJUSTES ============ */
-const APP_VERSION="2026.11.28c";
+/* Con una ventana abierta, la página de debajo queda fija: en el iPhone el dedo movía la pantalla principal en vez de la ventana */
+let lockY=null;const _scrollTo=window.scrollTo.bind(window);
+function modalOpen(){return !!document.querySelector("#layer .sheet,#layer .overlay,.summary,.report,.rest")}
+function syncLock(){const on=modalOpen(),b=document.body.style;
+  if(on&&lockY==null){lockY=window.scrollY||0;Object.assign(b,{position:"fixed",top:-lockY+"px",left:"0",right:"0",width:"100%"})}
+  else if(!on&&lockY!=null){const y=lockY;lockY=null;Object.assign(b,{position:"",top:"",left:"",right:"",width:""});_scrollTo(0,y)}}
+window.scrollTo=function(x,y){if(lockY!=null){lockY=Math.max(0,typeof x==="object"&&x?(+x.top||0):(+y||0));document.body.style.top=-lockY+"px";return}return _scrollTo(x,y)}; /* si cierras una ventana y la app sube arriba, respétalo */
+new MutationObserver(syncLock).observe(document.body,{childList:true});
+new MutationObserver(syncLock).observe($("#layer"),{childList:true});
+if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
+document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
+const APP_VERSION="2026.11.28d";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🛠️","Arreglado: al apuntar un partido (o en cualquier ventana), deslizar el dedo movía la pantalla principal de debajo. Ahora solo se mueve la ventana, y con el teclado abierto se ajusta a lo que ves.","2026.11.28d"],
  ["🏠","Nueva sesión opcional «En casa» (unos 30 minutos) con TRX, elástico, barra de dominadas, flexiones y rodillo, para cuando no puedes ir al gimnasio o te apetece moverte. En Hoy, pulsa «Hoy entreno en casa». La sesión de gimnasio que tocaba se recoloca en la semana.","2026.11.28c"],
  ["🍬","Botón «Tomé gel» durante la sesión (también en el descanso): apunta la hora y el ejercicio, y al cerrar ya sale marcado cuántos tomaste. Y en tu calendario, los días que juegas por la tarde, un aviso a las 22:45 para mirar la glucosa antes de dormir (vuelve a pasar la semana al calendario para que aparezca).","2026.11.28b"],
  ["🎯","Bloque 3 (Realización) listo: empieza el lunes 18 de enero. Menos series, fuerza pesada con 2-3 repeticiones, todo a máxima velocidad y con señal, lanzamientos por encima de la cabeza como la bandeja y sprints de pádel con globo. La semana 4 es de puesta a punto y tests. Después, el ciclo vuelve a empezar solo con tus pesos de ese momento.","2026.11.28b"],
