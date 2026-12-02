@@ -655,7 +655,7 @@ function materialize(day,date=new Date(),opts={}){
 /* Duración estimada, ajustada con tu sesión real del 24-11: trabajo (x2 si es por lado), descanso de la app,
    15" por serie para apuntar y colocarte, y 90" por cambio de bloque para preparar el material. */
 const perSide=e=>/por (lado|pierna|brazo|mano)/.test(e.presc);
-const blockGap=day=>day.kinds&&day.kinds.includes("suave")?0:day.kinds&&day.kinds.includes("casa")?30:90;
+const blockGap=day=>day.kinds&&day.kinds.includes("suave")?0:day.kinds&&day.kinds.includes("casa")?30:180; /* tus sesiones reales (30-11 y 1-12): entre bloque y bloque pasas unos 3 min colocando barra, discos y material */
 function estimateMinutes(day){
   let s=0;
   day.blocks.forEach((b,bi)=>{if(bi)s+=blockGap(day);b.ex.forEach(e=>{
@@ -3068,9 +3068,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.11.29e";
+const APP_VERSION="2026.12.02a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["⏱️","La duración que te digo de cada sesión ahora cuenta el tiempo real que tardas en cambiar de bloque (barra, discos, material), según tus sesiones del 30-11 y el 1-12.","2026.12.02a"],
  ["🛠️","Revisión nocturna: la glucosa que apuntas antes de jugar sale puesta al apuntar el partido; volver a la sesión ya no borra lo escrito; un partido de la mañana sin apuntar no te manda hacer pierna; y varios arreglos más pequeños.","2026.11.29e"],
  ["🎾","También en el pádel: para guardar un partido o clase hay que poner la glucosa antes y después y decir si tomaste gel y fruta.","2026.11.29d"],
  ["🩸","La glucosa ahora es obligatoria en los entrenos: sin ella no se puede empezar, y para guardar la sesión hay que poner la glucosa al terminar y decir si tomaste gel y fruta. Si cierras la app y la sesión se guarda sola, Hoy te pide la glucosa que faltó.","2026.11.29c"],
