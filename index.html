@@ -887,7 +887,7 @@ function restDay(wd,dt){const isT=dt?sameDay(dt,new Date()):wd===(new Date().get
 function pastDayObj(dt){
   const wd=(dt.getDay()+6)%7+1, ses=sessionsOn(dt), pad=workoutsOn(dt).filter(w=>w.padel);
   const pm=pad.reduce((a,w)=>a+w.minutes,0), ptxt=pad.map(w=>`${KIND_LABEL[padelKind(w)]||"Pádel"} ${w.minutes}'${w.res?" · "+w.res:""}`).join(" + ");
-  if(ses.length){const id=ses[0].dayId, d=id==="D-act"?ACTIVATION:[...DAYS,HOME].find(x=>x.id===id)||RECOVERY;
+  if(ses.length){const id=(ses.find(s=>!s.own)||ses[0]).dayId, d=id==="D-act"?ACTIVATION:[...DAYS,HOME].find(x=>x.id===id)||RECOVERY;
     return {...d,wd,sub:`Hecha${ses.length>1?` (${ses.length} sesiones)`:""}.${pm?` Además, pádel: ${ptxt}.`:""}`,kinds:d.kinds.filter(k=>k!=="padel"),done:true}}
   const c=compOn(dt);
   if(pad.length)return {...RECOVERY,id:"P",wd,title:c?`🏆 ${c.name}`:pad.length>1?"Pádel":`Pádel · ${KIND_LABEL[padelKind(pad[0])]||"partido"}`,sub:`${ptxt}. Sin gimnasio ese día.`,kinds:c?["compite"]:[],gym:0,padel:pm,blocks:[],done:true};
@@ -969,7 +969,8 @@ async function syncCal(){
   const L=calLines();
   if(!L.length){toast("No hay nada que pasar esta semana");return}
   const txt=L.join("\n");
-  S.calSig=txt;S.calOn=true;S.calAt=new Date().toISOString();save();
+  S.calPend={txt,at:new Date().toISOString()};save(); /* no la doy por pasada hasta que me digas que el atajo funcionó */
+  setTimeout(()=>{try{render()}catch(e){}},600);
   /* la semana va directa al atajo (sin portapapeles) */
   location.href="shortcuts://run-shortcut?name="+encodeURIComponent(CAL_SC)+"&input=text&text="+encodeURIComponent(txt);
 }
@@ -978,6 +979,9 @@ function calButton(small){
   return `<button class="${stale||first?"ballbtn":"ghostbtn small"}" ${stale||first?'style="font-size:17px;padding:12px;background:var(--court);color:var(--ink)"':""} data-act="cal-sync">📅 ${first?"Pasar al calendario":stale?"Actualizar el calendario":"Calendario al día ✓ · volver a pasar"}</button>${first&&!small?`<p class="small muted" style="margin:0">La primera vez necesitas el atajo «Plan Padel Calendario» (está en iCloud Drive → Plan Pádel). Pone en tu calendario el gimnasio, tus partidos, clases y competiciones y, si cambias la semana, lo recoloca.</p>`:""}`;
 }
 function calStaleCard(){
+  if(S.calPend)return `<section class="card coach" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow" style="color:var(--court)">Calendario</div>
+    <p class="small" style="margin:0">¿Se han guardado las sesiones en el calendario del iPhone?</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ballbtn" style="font-size:16px;padding:11px" data-act="cal-ok">Sí, están</button><button class="ghostbtn small" data-act="cal-no">No funcionó</button></div></section>`;
   if(!calStale())return "";
   return `<section class="card coach" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow" style="color:var(--court)">Tu calendario no está al día</div>
     <p class="small" style="margin:0">Tu semana ha cambiado desde la última vez que la pasaste al calendario. Un toque y lo recoloco.</p>${calButton(true)}</section>`;
@@ -1042,8 +1046,9 @@ function plannerAdd(){
    el calor acelera la absorción de la insulina y puede bajar la glucosa, y el sudor tapa los síntomas de una hipo. */
 function recoveryCtx(real=new Date()){
   const now=real.getHours()<6?new Date(+real-6*36e5):real; /* de madrugada, lo de anoche sigue siendo «hoy» */
-  const S0=sessionsOn(now).filter(s=>s.status!=="en curso"), gymS=S0.find(s=>GYM_IDS.includes(s.dayId)); /* la activación no es fuerza ni pierna */
-  const pad=workoutsOn(now).filter(w=>w.padel&&new Date(w.start)<=real);
+  const days=localKey(now)===localKey(real)?[now]:[now,real]; /* de madrugada cuenta lo de anoche y también lo que ya hayas hecho hoy */
+  const S0=days.flatMap(sessionsOn).filter(s=>s.status!=="en curso"), gymS=S0.find(s=>GYM_IDS.includes(s.dayId)); /* la activación no es fuerza ni pierna */
+  const pad=days.flatMap(workoutsOn).filter(w=>w.padel&&new Date(w.start)<=real);
   const ends=[...S0.map(s=>+new Date(s.start)+(s.minutes||0)*6e4),...pad.map(w=>+new Date(w.start)+w.minutes*6e4)];
   const tom=addDays(now,1), compToday=!!compOn(now), oD=((S.opts||{})[localKey(now)])||{}, compTom=!!compOn(tom)||oD.compete===true;
   const padTom=padOn(tom).length>0;
@@ -1457,6 +1462,7 @@ function renderHoy(){
    ${phaseBar()}
    ${resumeCard()}
    ${needGCard()}
+   ${nightCard()}
    ${preMatchCard()}
    ${plannedLogCard()}
    ${coachClassCard()}
@@ -1476,6 +1482,7 @@ function renderHoy(){
      ${d.warn?`<div style="background:color-mix(in srgb,var(--ball) 10%,transparent);color:var(--ball);border-radius:14px;padding:12px;font-size:13px;font-weight:500">${ICON.drop} ${esc(d.warn)}</div>`:""}
      ${done?`<div style="color:var(--ok);font-weight:600">✓ Sesión guardada · RPE ${done.rpe} · carga ${done.rpe*done.minutes} UA</div>`:`${md&&matchDone("cal")?`<div style="color:var(--ok);font-weight:600">✓ Calentamiento hecho</div>`:""}<button class="ballbtn" data-act="start">${md?(nextMatchPart()==="post"?"Recuperación (al acabar de jugar)":"Empezar calentamiento"):d.kinds.includes("compite")||d.id==="sab"||d.id==="dom"?"Empezar calentamiento":"Empezar sesión"}</button>`}
      ${homeBtn(d,done,md,now)}
+     ${md||GYM_IDS.includes(d.id)||d.id==="D-act"||d.id==="H"?"":ownMobBtn(now)}
    </section>
    ${playedTodayCard()}
    ${recoveryCard()}
@@ -1619,6 +1626,7 @@ function renderSemana(){
      <div class="legend"><span><i style="background:var(--court)"></i>Gimnasio</span><span><i style="background:var(--ball)"></i>Pádel y otros</span><span><i style="background:var(--surface2)"></i>Prevista</span></div>
    </section>
    ${weekOff===0||weekOff===1?planWeekCard(m0):""}
+   ${S.calPend?calStaleCard():""}
    <section class="card" style="padding:6px">${DAYS.map(d0=>{const dt=dW(d0.wd),d=forDate(A[d0.wd],dt),isT=sameDay(dt,new Date()),ses=sessionsOn(dt),pad=workoutsOn(dt).filter(w=>w.padel&&new Date(w.start)<=new Date()),ok=ses.length>0||(pad.length>0&&(dt<T0||!d.gym)); /* un día de solo pádel, jugado y apuntado, también cuenta como hecho */
      return `<div class="day ${isT?"today":""}" data-day="${d.wd}" data-off="${weekOff}" role="button" tabindex="0" aria-label="Ver la sesión del ${dt.toLocaleDateString("es-ES",{weekday:"long"})}" style="cursor:pointer"><div class="d"><small>${dt.toLocaleDateString("es-ES",{weekday:"short"}).replace(".","")}</small><b style="${isT?"color:var(--ball)":""}">${dt.getDate()}</b></div>
        <div>${compOn(dt)?`<div class="small" style="color:var(--heart);font-weight:700;margin-bottom:2px">🏆 ${esc(compOn(dt).name)} · sin gimnasio</div>`:""}<div style="font-weight:600">${esc(d.title)}</div><div class="small muted" style="margin:2px 0 6px">${esc(d.sub)}</div><div class="chips">${(wp?d.kinds.filter(k=>k!=="padel"):d.kinds).map(k=>chip(k,false)).join("")}${(d.done?[]:padOn(dt).filter(p=>{const k=localKey(dt);return !padPlayed(p,dt)&&!(p.skip&&p.skip[k])})).map(p=>`<span class="chip" style="background:color-mix(in srgb,var(--ball) 22%,transparent);color:var(--ball)">🎾 ${esc(PADS[p.kind]||"Pádel")} ${esc(p.h)}</span>`).join("")}${pad.length?`<span class="chip" style="background:color-mix(in srgb,var(--ball) 14%,transparent);color:var(--ball)">${ICON.watch} Pádel ${pad.reduce((a,w)=>a+w.minutes,0)}'</span>`:""}</div></div>
@@ -1641,6 +1649,7 @@ function openDay(wd,off=0){
    <p class="muted" style="margin:0">${esc(d.sub)}</p>
    <div style="display:flex;gap:22px">${d.gym?(()=>{const m=sessionsOn(dt).reduce((a,x)=>a+(+x.minutes||0),0);return m?stat(m,"min de gym"):stat("≈"+estimateMinutes(d),"min de gym")})():""}${d.padel?stat(d.padel,"min de pádel"):""}${d.blocks.length?stat(d.blocks.reduce((a,b)=>a+b.ex.length,0),"ejercicios"):""}${jumpsIn(d)?stat("≈"+jumpsIn(d),"saltos"):""}</div>
    ${d.gym&&!isToday&&!base.done&&base.id!=="D-act"?(swapped?`<button class="ghostbtn" data-act="day-unswap">Quitar el cambio: hoy, la sesión que tocaba</button>`:`<button class="ghostbtn" data-act="day-swap" data-id="${base.id}">Hacer esta sesión hoy</button>`):""}
+   ${ownMobBtn(dt)}
    ${d.blocks.map(blockCard).join("")}
   </div>`;
   $("#layer").appendChild(el);
@@ -1837,7 +1846,7 @@ function restore(file){
   r.onload=()=>{try{const d=JSON.parse(r.result);if(d.app!=="plan-padel"||!d.datos||!Array.isArray(d.datos.sessions))throw 0;
     const f=d.fecha||d.exportado||d.date, fd=f?new Date(f).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"}):"sin fecha";
     if(!confirm(`Esta copia es del ${fd} y tiene ${d.datos.sessions.length} sesiones. Ahora tienes ${S.sessions.length}.\n\nSi la restauras, se sustituye todo lo que hay en la app. ¿Seguir?`))return;
-    S=Object.assign({sessions:[],sets:[],health:{glucose:[],workouts:[]}},d.datos);fixState();delete S.calSig;delete S.calOn;GC=null;save(); /* el calendario se vuelve a pasar desde este iPhone */toast("Copia restaurada");render()}catch(e){toast("Ese archivo no es una copia de Plan Pádel")}};
+    S=Object.assign({sessions:[],sets:[],health:{glucose:[],workouts:[]}},d.datos);fixState();delete S.calSig;delete S.calOn;delete S.calPend;GC=null;save(); /* el calendario se vuelve a pasar desde este iPhone */toast("Copia restaurada");render()}catch(e){toast("Ese archivo no es una copia de Plan Pádel")}};
   r.readAsText(file);
 }
 function lineChart(pts,o={}){
@@ -1985,6 +1994,31 @@ function needGCard(){
    <div style="display:grid;grid-template-columns:${nb?"1fr 1fr":"1fr"};gap:8px">${nb?`<div class="field"><label for="ng-b">Antes</label><input id="ng-b" inputmode="numeric" placeholder="mg/dL"></div>`:""}<div class="field"><label for="ng-a">Al terminar</label><input id="ng-a" inputmode="numeric" placeholder="mg/dL"></div></div>
    <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px"><button class="ballbtn" style="font-size:16px;padding:11px" data-act="needg-save" data-id="${esc(s.id)}">Apuntar</button><button class="ghostbtn small" data-act="needg-skip" data-id="${esc(s.id)}">No la sé</button></div></section>`;
 }
+/* La mañana siguiente a deporte de tarde: un toque para apuntar cómo fue la noche (sale en el informe del endocrino) */
+const NIGHT={bien:"Bien",baja:"Tuve bajada",alta:"Estuve alta"};
+function nightItem(now=new Date()){
+  if(now.getHours()<5||now.getHours()>=14)return null;
+  const y=addDays(now,-1), ends=[...sessionsOn(y).filter(s=>!s.own).map(s=>+new Date(s.start)+(s.minutes||0)*6e4),...workoutsOn(y).filter(w=>w.padel).map(w=>+new Date(w.start)+(w.minutes||0)*6e4)];
+  const end=ends.length?Math.max(...ends):0, from=+new Date(localKey(y)+"T17:00:00");
+  return end>=from?{end}:null;
+}
+function nightCard(){
+  const now=new Date(), x=nightItem(now);if(!x)return "";
+  const v=(S.nights||{})[localKey(now)];
+  if(v)return "";
+  return `<section class="card coach" style="display:flex;flex-direction:column;gap:10px"><div class="eyebrow" style="color:var(--court)">¿Cómo pasaste la noche?</div>
+    <p class="small" style="margin:0">Ayer terminaste el deporte a las ${new Date(x.end).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}. Un toque y queda para tu informe.</p>
+    <div class="field"><label for="nt-g">Glucosa al despertar (si quieres)</label><input id="nt-g" inputmode="numeric" placeholder="mg/dL"></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${Object.entries(NIGHT).map(([k,n])=>`<button class="ghostbtn small" data-act="night" data-k="${k}">${n}</button>`).join("")}</div></section>`;
+}
+/* Movilidad hecha fuera de la app: un toque y el día queda marcado */
+function ownMobBtn(dt){
+  if(localKey(dt)>localKey(new Date()))return "";
+  const L=sessionsOn(dt);
+  if(L.some(s=>s.own))return `<button class="ghostbtn small" data-act="own-del" data-d="${localKey(dt)}">Quitar la marca de movilidad por mi cuenta</button>`;
+  if(L.some(s=>s.dayId==="X"))return "";
+  return `<button class="ghostbtn small" data-act="own-mob" data-d="${localKey(dt)}">✓ ${localKey(dt)===localKey(new Date())?"Hoy hice":"Ese día hice"} movilidad por mi cuenta</button>`;
+}
 function resumeCard(){
   const s=openSession(); if(!s)return "";
   const d=rebuildDay(s), total=d?buildSteps(d).length:0, done=S.sets.filter(x=>x.sid===s.id).length, st=new Date(s.start);
@@ -2119,7 +2153,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 /* Si dejas la app abierta y vuelves otro día (o horas después), se repinta con la fecha y la hora de ahora */
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||(P&&P.start))return;
   if(document.querySelector("#layer .sheet,#layer .overlay"))return; /* no cierres nada que tengas abierto */
-  try{const keep=["pre-g","ng-a","ng-b"].map(id=>{const i=document.getElementById(id);return i&&i.value&&i.value!==i.defaultValue?[id,i.value]:null}).filter(Boolean);
+  try{const keep=["pre-g","ng-a","ng-b","nt-g"].map(id=>{const i=document.getElementById(id);return i&&i.value&&i.value!==i.defaultValue?[id,i.value]:null}).filter(Boolean);
     render();keep.forEach(([id,v])=>{const i=document.getElementById(id);if(i)i.value=v})}catch(e){}}); /* lo que estabas escribiendo (vas a LibreLink a mirarlo) se queda */
 /* Pitido fuerte: onda cuadrada a 2-2,6 kHz (donde el altavoz del iPhone y el oído rinden más), con compresor
    para subir el volumen sin distorsionar. Al acabar: 2 tandas de 3 pitidos largos. Cuenta atrás: un pitido corto. */
@@ -2614,7 +2648,7 @@ function importHealth(raw){
 async function exportData(){
   /* Glucosa: solo los últimos 14 días y una lectura cada 15 minutos (el archivo completo no cabe en un mensaje) */
   const g0=Date.now()-14*864e5, GB=new Map(); gArr().filter(g=>g.ms>=g0).forEach(g=>{const k=Math.floor(g.ms/9e5);if(!GB.has(k))GB.set(k,{t:new Date(g.ms).toISOString(),v:Math.round(g.v)})});
-  const txt=JSON.stringify({exportado:new Date().toISOString(),sesiones:S.sessions.filter(s=>s.status!=="en curso"),series:S.sets,salud:{...S.health,glucose:[...GB.values()],glucosaNota:"últimos 14 días, 1 lectura cada 15 min"},cuerpo:S.body||[],tests:S.tests||{},saltos:S.jumps||[],pauta:S.endo||null,padelPrevisto:S.pad||[],competiciones:S.comps||[]});
+  const txt=JSON.stringify({exportado:new Date().toISOString(),noches:S.nights||{},sesiones:S.sessions.filter(s=>s.status!=="en curso"),series:S.sets,salud:{...S.health,glucose:[...GB.values()],glucosaNota:"últimos 14 días, 1 lectura cada 15 min"},cuerpo:S.body||[],tests:S.tests||{},saltos:S.jumps||[],pauta:S.endo||null,padelPrevisto:S.pad||[],competiciones:S.comps||[]});
   try{await navigator.clipboard.writeText(txt);toast("Copiado. Pégamelo en el chat.")}
   catch(e){const t=document.createElement("textarea");t.value=txt;t.style.cssText="position:fixed;opacity:0";document.body.appendChild(t);t.select();try{document.execCommand("copy");toast("Copiado. Pégamelo en el chat.")}catch(_){toast("No se pudo copiar")}t.remove()}
 }
@@ -3050,6 +3084,7 @@ function openReport(){
    ${st&&sOn&&sOff?`<section><h3>4. Días con deporte frente a días sin deporte</h3><div class="tbl"><table><thead><tr><th></th><th>En rango</th><th>&lt;70</th><th>&gt;180</th><th>Media</th><th>Noches con &lt;70</th></tr></thead><tbody>
      <tr><td>Con deporte</td><td>${sOn.tir}%</td><td>${sOn.tbr}%</td><td>${sOn.tar}%</td><td>${Math.round(sOn.mean)}</td><td>${nOn.l}/${nOn.n}</td></tr>
      <tr><td>Sin deporte</td><td>${sOff.tir}%</td><td>${sOff.tbr}%</td><td>${sOff.tar}%</td><td>${Math.round(sOff.mean)}</td><td>${nOff.l}/${nOff.n}</td></tr></tbody></table></div></section>`:""}
+   ${(()=>{const N=Object.entries(S.nights||{}).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,20);return N.length?`<section><h3>Noches después de deporte de tarde</h3><div class="tbl"><table><thead><tr><th>Mañana del</th><th>La noche</th><th>Glucosa al despertar</th></tr></thead><tbody>${N.map(([k,v])=>`<tr><td>${new Date(k+"T12:00:00").toLocaleDateString("es-ES",{day:"numeric",month:"short"})}</td><td>${NIGHT[v.r]||"—"}</td><td>${v.g??"—"}</td></tr>`).join("")}</tbody></table></div></section>`:""})()}
    ${acts.length?`<section><h3>${st?5:3}. Últimas actividades</h3><div class="tbl"><table class="acts"><thead><tr><th>Fecha</th><th>Actividad</th><th>Min</th><th>RPE</th><th>Antes</th><th>Final</th><th>Mín. 6 h</th><th>Noche</th></tr></thead><tbody>
      ${acts.slice(-25).reverse().map(x=>`<tr><td>${new Date(x.start).toLocaleDateString("es-ES",{day:"numeric",month:"short"})} ${new Date(x.start).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</td><td>${esc(ACT_CATS[x.cat].n)}</td><td>${x.min}</td><td>${x.rpe??"—"}</td><td>${r0(x.m.before)}</td><td>${r0(x.m.end)}</td><td class="${x.m.postMin!=null&&x.m.postMin<70?"lo":""}">${r0(x.m.postMin)}</td><td class="${x.m.nightMin!=null&&x.m.nightMin<70?"lo":""}">${r0(x.m.nightMin)}</td></tr>`).join("")}
     </tbody></table></div></section>`:""}
@@ -3071,9 +3106,12 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.03a";
+const APP_VERSION="2026.12.03b";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🌙","La mañana después de hacer deporte de tarde, Hoy te pregunta cómo pasaste la noche. Un toque (y la glucosa al despertar si quieres): sale en el informe para el endocrino.","2026.12.03b"],
+ ["🧘","Si haces la movilidad por tu cuenta, márcala con un toque en Hoy o tocando el día en Semana.","2026.12.03b"],
+ ["🛠️","El calendario solo se marca «al día» cuando confirmas que el atajo funcionó, y la actividad de primera hora de la madrugada ya cuenta.","2026.12.03b"],
  ["✅","En Semana, los días en que solo juegas al pádel también salen con el tic verde. Y al importar datos de Salud la app te explica los pasos y te avisa si no ha llegado ningún peso nuevo.","2026.12.03a"],
  ["⏱️","La duración que te digo de cada sesión ahora cuenta el tiempo real que tardas en cambiar de bloque (barra, discos, material), según tus sesiones del 30-11 y el 1-12.","2026.12.02a"],
  ["🛠️","Revisión nocturna: la glucosa que apuntas antes de jugar sale puesta al apuntar el partido; volver a la sesión ya no borra lo escrito; un partido de la mañana sin apuntar no te manda hacer pierna; y varios arreglos más pequeños.","2026.11.29e"],
@@ -3258,6 +3296,16 @@ document.addEventListener("click",e=>{
     case "share-summary":shareSummary();break;
     case "summary-close":$("#summary")?.remove();$("#confetti")?.remove();break;
     case "padel-log":openPadelLog();break;
+    case "cal-ok":if(S.calPend){S.calSig=S.calPend.txt;S.calOn=true;S.calAt=S.calPend.at;delete S.calPend;save();render();toast("Calendario al día")}break;
+    case "cal-no":delete S.calPend;save();render();toast("Vale: vuelve a pulsar el botón del calendario");break;
+    case "night":{const v=parseFloat(($("#nt-g")?.value||"").replace(",",".")),has=($("#nt-g")?.value||"").trim();
+      if(has&&!(v>=20&&v<=600)){toast("La glucosa va en mg/dL, entre 20 y 600");break}
+      (S.nights=S.nights||{})[localKey(new Date())]={r:t.dataset.k,g:has?v:null,t:new Date().toISOString()};save();render();toast("Noche apuntada");break}
+    case "own-mob":{const k=t.dataset.d,today_=k===localKey(new Date()),at=today_?new Date(Date.now()-20*6e4):new Date(k+"T12:00:00");
+      if(sessionsOn(new Date(k+"T12:00:00")).some(s=>s.own))break;
+      S.sessions.push({id:"s"+Date.now(),dayId:"X",title:"Movilidad por mi cuenta",start:(localKey(at)===k?at:new Date()).toISOString(),minutes:20,rpe:2,status:"completa",own:true});
+      S.sessions.sort((a,b)=>new Date(a.start)-new Date(b.start));save();$("#dayview")?.remove();render();toast("Movilidad marcada ✓");break}
+    case "own-del":{const k=t.dataset.d;S.sessions=S.sessions.filter(s=>!(s.own&&localKey(new Date(s.start))===k));save();$("#dayview")?.remove();render();toast("Marca quitada");break}
     case "pre-g-save":{const id=t.dataset.ref,o=[...(S.pad||[]),...(S.comps||[])].find(x=>x.id===id),v=parseFloat(($("#pre-g")?.value||"").replace(",","."));
       if(!o)break;if(!(v>=20&&v<=600)){toast("La glucosa va en mg/dL, entre 20 y 600");break}
       const k=localKey(new Date());(o.gPre=o.gPre||{})[k]={v,t:new Date().toISOString()};save();render();toast("Glucosa apuntada");break}
