@@ -122,7 +122,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ball)}
 .stepper button{width:50px;height:50px;border-radius:14px;background:var(--surface2);font-size:24px;font-weight:600}
 .stepper button:active{background:#25324e}
 .stepper output{font:700 40px var(--body);font-variant-numeric:tabular-nums;min-width:92px;text-align:center}
-.rest{position:fixed;inset:0;z-index:50;background:rgba(8,14,26,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:24px;animation:fade .25s ease}
+.rest{position:fixed;inset:0;z-index:50;background:rgba(8,14,26,.97);display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;overscroll-behavior:contain;gap:18px;padding:24px;animation:fade .25s ease}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .ring{position:relative;width:240px;height:240px}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -2042,6 +2042,7 @@ function weekSummaryText(now=new Date()){
   if(kg)L.push(`Peso medio: ${f(kg)} kg`);
   const W=B.filter(b=>b.waist!=null&&new Date(b.d)<end), w1=W.at(-1), w0=W.at(-2);
   if(w1&&inW(w1.d))L.push(`Cintura: ${f(w1.waist)} cm${w0?` (antes ${f(w0.waist)})`:""}`);
+  gym.forEach(x=>Object.values(x.exn||{}).forEach(n=>L.push(`💬 ${n.n} (${new Date(x.start).toLocaleDateString("es-ES",{weekday:"short",day:"numeric"})}): ${exnTxt(n)}`)));
   return L.join("\n");
 }
 function openWeekSummary(){
@@ -2215,7 +2216,8 @@ function drawPlayer(){
      <h2 class="exname">${esc(e.name)}</h2>
      <div style="font-weight:500;opacity:.88">${esc(e.presc)}</div>
      <p class="small muted" style="margin:6px 0 14px">${esc(e.cue)}</p>
-     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="vid" data-video="${e.id}">${ICON.play} Ver vídeo</button>${e.react||e.id==="reactiva"||e.id==="globo-react"||e.id==="cod-react"?`<button class="vid" data-act="react" style="background:var(--ball);color:var(--ballInk)">⚡ Modo reacción</button>`:""}${lastTxt(e.id,P.sid)?`<span class="small muted">Última vez: ${esc(lastTxt(e.id,P.sid))}</span>`:""}</div>
+     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="vid" data-video="${e.id}">${ICON.play} Ver vídeo</button><button class="vid" data-act="exn" data-short="1" data-ex="${e.id}" style="background:var(--surface2);color:var(--text)">${exnOf(e.id)?"💬 Apuntado ✓":"💬 Comentar"}</button>${e.react||e.id==="reactiva"||e.id==="globo-react"||e.id==="cod-react"?`<button class="vid" data-act="react" style="background:var(--ball);color:var(--ballInk)">⚡ Modo reacción</button>`:""}${lastTxt(e.id,P.sid)?`<span class="small muted">Última vez: ${esc(lastTxt(e.id,P.sid))}</span>`:""}</div>
+     ${(l=>l?`<div class="small" style="margin-top:10px;padding:8px 12px;border-radius:10px;background:var(--surface2)">💬 Apuntaste el ${l.d.toLocaleDateString("es-ES",{day:"numeric",month:"short"})}: «${esc(l.txt)}»</div>`:"")(exnLast(e.id))}
      <div class="card" style="margin-top:18px;padding:18px">
        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span style="font:800 22px var(--display)">Serie ${st.set+1} de ${e.sets}</span>${e.rest?`<span class="small muted">⏱ ${restText(e.rest)}</span>`:""}</div>
        ${P.hint&&(st.set===0||P.hint.live)?`<div class="small" style="margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:${P.hint.t==="up"?"color-mix(in srgb,var(--ok) 14%,transparent)":P.hint.t==="down"?"color-mix(in srgb,var(--warn) 14%,transparent)":"var(--surface2)"};color:${P.hint.t==="up"?"var(--ok)":P.hint.t==="down"?"var(--warn)":"var(--muted)"}">${P.hint.t==="up"?"▲ ":P.hint.t==="down"?"▼ ":"= "}${esc(P.hint.txt)}</div>`:""}
@@ -2224,6 +2226,7 @@ function drawPlayer(){
        ${e.metrics.map(m=>`<div class="stepper"><span class="lab">${m==="seg"?"seg":m==="reps"?"reps":m}${m==="kg"&&e.barbell?"<small>solo discos</small>":m==="RIR"?`<small id="rir-help" style="color:var(--ball)">${rirShort(P.vals.RIR??0)}</small>`:m==="reps"?"<small>repeticiones</small>":""}</span><span></span><button data-step="${m}" data-d="-1" aria-label="Bajar ${m}">−</button><output id="v-${m}" class="num" data-act="edit-val" data-m="${m}" role="button" tabindex="0" aria-label="Escribir ${m}" style="cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.25);text-underline-offset:6px">${fmtNum(P.vals[m]??0)}</output><button data-step="${m}" data-d="1" aria-label="Subir ${m}">+</button></div>`).join("")}
      </div>
      ${P.i>0||canLater()?`<div style="display:flex;gap:8px;margin-top:12px">${P.i>0?`<button class="ghostbtn small" style="flex:1" data-act="undo-set">↶ Corregir la anterior</button>`:""}${canLater()?`<button class="ghostbtn small" style="flex:1" data-act="later">⏭ Ocupado: luego</button>`:""}</div>`:""}
+     ${(d=>d&&d.id!==e.id&&d.sets>1?`<div style="margin-top:10px">${exnBtn(d,"Comentar el anterior")}</div>`:"")(P.i>0?exnDone():null)}
      ${gelBtn()}
    </div>
    ${e.metrics.includes("seg")?`<button class="ghostbtn" data-act="hold" style="margin-bottom:8px;border:1px solid var(--ball);color:var(--ball);font-weight:700">⏱ Cronómetro · <span id="hold-sec">${mmss(+P.vals.seg||e.defaults.seg)}</span>${perSide(e)?" por lado":""}</button>`:""}
@@ -2318,6 +2321,39 @@ function laterSet(){
   P.vals=prefill(P.steps[P.i]); drawPlayer();
   toast(`${st.e.name}: lo dejo para ${sameB.length?"el final del bloque":"el final de la sesión"}`);
 }
+/* Comentario por ejercicio: se apunta en caliente (en el ejercicio o en el descanso), nunca es obligatorio y sale en la copia que se pega en el chat */
+const EXN_T=["No me sale","Se me da mal","Muy pesado","Muy fácil","Me molestó","No noto el músculo","Me gusta"];
+const exnOf=id=>{const s=P&&S.sessions.find(x=>x.id===P.sid);return (s&&s.exn&&s.exn[id])||null};
+const exnTxt=n=>[...(n.f||[]),n.t].filter(Boolean).join(" · ");
+function exnLast(id){const s=S.sessions.filter(x=>(!P||x.id!==P.sid)&&x.exn&&x.exn[id]).sort((a,b)=>new Date(a.start)-new Date(b.start)).at(-1);return s?{d:new Date(s.start),txt:exnTxt(s.exn[id])}:null}
+function exnBtn(e,label){const n=exnOf(e.id);return `<button class="ghostbtn small" style="width:100%;border:1px solid var(--court);color:var(--text)" data-act="exn" data-ex="${e.id}">💬 ${n?"Apuntado":label}: ${esc(e.name)}</button>`}
+/* El ejercicio de la serie anterior, si ya no le quedan series */
+function exnDone(){const prev=P.steps[P.i-1];return prev&&!P.steps.slice(P.i).some(x=>x.e.id===prev.e.id)?prev.e:null}
+function openExn(id){
+  if(!P)return;const e=exById(id)||P.steps.find(x=>x.e.id===id)?.e;if(!e)return;
+  $("#exn")?.remove();const n=exnOf(id)||{f:[],t:""};
+  const el=document.createElement("div");el.className="sheet";el.id="exn";el.style.zIndex="85";el.dataset.ex=id;
+  el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Comentario del ejercicio">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="title" style="font-size:24px">💬 ${esc(e.name)}</h2><button class="iconbtn" data-act="exn-close" aria-label="Cerrar">${ICON.x}</button></div>
+   <div class="chips">${EXN_T.map(t=>{const on=(n.f||[]).includes(t);return `<button class="chip" data-act="exn-tag" data-t="${t}" aria-pressed="${on}" style="background:${on?"var(--court)":"var(--surface)"};color:${on?"var(--ink)":"var(--muted)"}">${t}</button>`}).join("")}</div>
+   <div class="field"><label for="exn-t">¿Qué te pasa? (opcional)</label><textarea id="exn-t" rows="3" style="font:500 16px var(--body)" placeholder="Ej.: pierdo el equilibrio con la izquierda">${esc(n.t||"")}</textarea></div>
+   <p class="small muted" style="margin:0">Se guarda solo. El descanso sigue contando.</p>
+   <button class="ballbtn" data-act="exn-close">Listo</button></div>`;
+  document.body.appendChild(el);
+}
+function exnStore(){
+  const el=$("#exn"),s=P&&S.sessions.find(x=>x.id===P.sid);if(!el||!s)return;
+  const id=el.dataset.ex,f=[...el.querySelectorAll("[data-act=exn-tag][aria-pressed=true]")].map(b=>b.dataset.t),t=$("#exn-t").value.trim();
+  s.exn=s.exn||{};
+  if(f.length||t)s.exn[id]={n:(exById(id)||P.steps.find(x=>x.e.id===id)?.e||{}).name||id,f,t};else delete s.exn[id];
+  save();
+}
+function exnClose(){
+  exnStore();const id=$("#exn")?.dataset.ex;$("#exn")?.remove();if(!P)return;
+  P.lastTap=performance.now();
+  document.querySelectorAll(`[data-act=exn][data-ex="${id}"]`).forEach(b=>{if(b.dataset.short){b.textContent=exnOf(id)?"💬 Apuntado ✓":"💬 Comentar";return}const nm=b.textContent.slice(b.textContent.indexOf(": ")+2);b.textContent=`💬 ${exnOf(id)?"Apuntado":"Comentar"}: ${nm}`});
+}
+document.addEventListener("input",e=>{if(e.target.id==="exn-t")exnStore()});
 /* «Tomé gel» en plena sesión: un toque apunta la hora y lo que estabas haciendo. Al cerrar, ya sale marcado */
 const sesGels=()=>{const s=P&&S.sessions.find(x=>x.id===P.sid);return (s&&s.gels)||[]};
 function gelBtn(){const n=sesGels().length;return `<button class="ghostbtn small" style="width:100%;margin-top:10px;border:1px solid var(--heart);color:var(--heart)" data-act="gel-now">🍬 Tomé gel${n?` (${n})`:""}</button>`}
@@ -2341,6 +2377,7 @@ function showRest(sec){
    <div style="text-align:center"><div class="small muted">${nx.b!==P.steps[P.i-1]?.b?`Bloque nuevo · ${esc(nx.b.title)}`:"Ahora"}</div><div style="font:800 28px var(--display)">${esc(nx.e.name)}</div><div class="small muted">Serie ${nx.set+1} de ${nx.e.sets}</div></div>
    ${nx.b!==P.steps[P.i-1]?.b&&nx.b.mat?`<div class="small" style="max-width:360px;text-align:center;padding:10px 14px;border-radius:12px;background:var(--surface);color:var(--text)">🧰 Prepara: ${esc(nx.b.mat)}</div>`:""}
    ${nextBlockHint()}
+   ${(d=>{const x=d||P.steps[P.i-1]?.e;return x?`<div style="width:100%;max-width:360px">${exnBtn(x,d?"¿Cómo te fue? Comentar":"Comentar")}</div>`:""})(exnDone())}
    <div style="display:flex;gap:12px;width:100%;max-width:360px"><button class="ghostbtn" data-act="rest-add">+15"</button><button class="ghostbtn" style="background:var(--court);color:var(--ink)" data-act="rest-skip">Saltar</button></div>
    <div style="width:100%;max-width:360px">${gelBtn()}</div>
    <button class="ghostbtn small" style="max-width:360px;width:100%" data-act="undo-set">↶ Corregir la serie que acabas de apuntar</button>`;
@@ -2571,6 +2608,7 @@ function openFinish(partial){
      <div id="reasons" class="chips" style="margin-top:10px;${partial?"":"display:none"}">${["Sin tiempo","Cansado","Me encuentro mal","Sin material","Molestia"].map(r=>`<button class="chip" data-reason="${r}" style="background:var(--surface);color:var(--muted)">${r}</button>`).join("")}</div></div>
    <div class="field"><label for="f-knee">Rodilla derecha: molestia de 0 (nada) a 10</label><div style="display:flex;align-items:center;gap:12px"><input type="range" id="f-knee" min="0" max="10" step="1" value="0" style="flex:1;accent-color:#3f7df4"><b id="f-knee-v" class="num" style="font:700 24px var(--body);min-width:28px;text-align:right">0</b></div></div>
    <div class="field"><label>¿Otra molestia?</label><div class="chips">${PAINZ.map(z=>`<button class="chip" data-act="pz" data-z="${z.k}" aria-pressed="false" style="background:var(--surface);color:var(--muted)">${z.n}</button>`).join("")}</div><div id="pz-box" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div></div>
+   ${(l=>l?exnBtn(l,"Comentar"):"")(P.steps.find(x=>x.e.id===S.sets.filter(x=>x.sid===P.sid).at(-1)?.ex)?.e)}
    <div class="field"><label for="f-note">Notas</label><textarea id="f-note" rows="2" placeholder="Molestias, sensaciones, qué ejercicio te costó…"></textarea></div>
    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="small muted">Carga de la sesión</span><span><b id="f-load" class="num" style="font:700 34px var(--body)">${F.rpe*mins}</b> <span class="small muted">UA</span></span></div>
    <button class="ballbtn" data-act="save">Guardar sesión</button>
@@ -2641,7 +2679,7 @@ function saveSession(){
   if(s.knee>=4)toast("Rodilla con molestia: mañana sin saltos y, si sigue, consúltalo con tu fisio.");
   else{const z=PAINZ.find(z=>s.pain&&s.pain[z.k]>=4);if(z)toast(`${z.n} con molestia: ${z.tip}`)}
 }
-function closePlayer(){if(P&&P.timer)clearInterval(P.timer);P=null;F=null;audioIdle();$("#layer").innerHTML="";try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;awakeVideo(false)}
+function closePlayer(){$("#exn")?.remove();if(P&&P.timer)clearInterval(P.timer);P=null;F=null;audioIdle();$("#layer").innerHTML="";try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;awakeVideo(false)}
 
 /* ============ SALUD: importar (atajo) y exportar ============ */
 function openImport(){
@@ -3154,9 +3192,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.03c";
+const APP_VERSION="2026.12.03d";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["💬","Comentario en cada ejercicio: en el propio ejercicio o en el descanso, con un toque (No me sale, Se me da mal, Muy pesado…) o escribiendo. La próxima vez te lo recuerda y sale en el resumen de la semana y en la copia de tus datos.","2026.12.03d"],
  ["⏭️","En la última vuelta de cada bloque, el descanso te dice qué viene después para que lo vayas montando.","2026.12.03c"],
  ["👌","Al terminar una sesión o apuntar pádel, «Sin gel ni fruta» en un solo toque.","2026.12.03c"],
  ["📊","Resumen de la semana en Progreso (y en Hoy los domingos por la tarde y los lunes por la mañana), con botón para copiarlo.","2026.12.03c"],
@@ -3434,6 +3473,9 @@ document.addEventListener("click",e=>{
       /* si venía de un partido planificado, que «¿Lo jugaste?» vuelva a preguntar */
       [...(S.pad||[]),...(S.comps||[])].forEach(it=>{if(it.logged)Object.keys(it.logged).forEach(k=>{if(it.logged[k]===id)delete it.logged[k]})});
       save();render();break}
+    case "exn":openExn(t.dataset.ex);break;
+    case "exn-tag":{const on=t.getAttribute("aria-pressed")!=="true";t.setAttribute("aria-pressed",on);t.style.background=on?"var(--court)":"var(--surface)";t.style.color=on?"var(--ink)":"var(--muted)";exnStore();break}
+    case "exn-close":exnClose();break;
     case "gl-report":openReport();break;
     case "rep-days":repDays=+t.dataset.d;openReport();break;
     case "rep-close":$("#report")?.remove();break;
