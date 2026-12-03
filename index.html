@@ -1463,6 +1463,7 @@ function renderHoy(){
    ${resumeCard()}
    ${needGCard()}
    ${nightCard()}
+   ${weekSumCard()}
    ${preMatchCard()}
    ${plannedLogCard()}
    ${coachClassCard()}
@@ -1663,6 +1664,7 @@ function renderProgreso(){
   const done=S.sessions.filter(s=>s.status!=="en curso").slice().reverse();
   $("#view").innerHTML=`<div class="stack">
    <header style="padding-top:8px"><div class="eyebrow">Desde marzo de 2026</div><h1 class="big">Progreso</h1></header>
+   <button class="ghostbtn" data-act="wsum">📊 Resumen de la semana</button>
    ${padelInsightsCard()}
    ${jumpCard()}
    <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px">
@@ -2019,6 +2021,43 @@ function ownMobBtn(dt){
   if(L.some(s=>s.dayId==="X"))return "";
   return `<button class="ghostbtn small" data-act="own-mob" data-d="${localKey(dt)}">✓ ${localKey(dt)===localKey(new Date())?"Hoy hice":"Ese día hice"} movilidad por mi cuenta</button>`;
 }
+/* Tu semana en una pantalla, con botón para copiarla */
+function weekSummaryText(now=new Date()){
+  const m=monday(now), end=addDays(m,7), inW=d=>new Date(d)>=m&&new Date(d)<end, mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null, f=v=>fmtNum(Math.round(v*10)/10);
+  const ses=S.sessions.filter(s=>s.status!=="en curso"&&inW(s.start)), gym=ses.filter(s=>!s.own&&s.dayId!=="X"), mob=ses.length-gym.length;
+  const pad=realWorkouts().filter(w=>w.padel&&inW(w.start)), sum=a=>a.reduce((x,w)=>x+(+w.minutes||0),0), hm=n=>`${Math.floor(n/60)} h ${n%60} min`;
+  const L=[`Semana del ${m.toLocaleDateString("es-ES",{day:"numeric",month:"long"})}`,
+    `Gimnasio: ${gym.length} ${gym.length===1?"sesión":"sesiones"} (${hm(sum(gym))})${gym.length?` · ${gym.map(s=>s.title.split(" · ")[0]).join(", ")}`:""}`];
+  if(mob)L.push(`Movilidad: ${mob}`);
+  const wins=pad.filter(w=>w.res==="Gané").length, loss=pad.filter(w=>w.res==="Perdí").length;
+  L.push(`Pádel: ${pad.length} (${hm(sum(pad))})${wins+loss?` · ganados ${wins}, perdidos ${loss}`:""}`);
+  const legs=mean(pad.filter(w=>w.legs).map(w=>w.legs));if(legs)L.push(`Piernas en pista: ${f(legs)}/5`);
+  const c={};pad.forEach(w=>new Set(w.fails||[]).forEach(k=>c[k]=(c[k]||0)+1));
+  const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>`${(FAILS.find(x=>x.k===k)||{n:k}).n} (${n})`);if(top.length)L.push(`Lo que más falló: ${top.join(", ")}`);
+  const ch=[...gym,...pad].filter(x=>x.gBefore!=null&&x.gAfter!=null).map(x=>x.gAfter-x.gBefore);
+  if(ch.length){const v=mean(ch);L.push(`Glucosa durante el deporte: ${v<0?"baja":"sube"} ${Math.abs(Math.round(v))} mg/dL de media (${ch.length} actividades). Más baja al terminar: ${Math.round(Math.min(...[...gym,...pad].filter(x=>x.gAfter!=null).map(x=>x.gAfter)))}`)}
+  const N=Object.entries(S.nights||{}).filter(([k])=>inW(k+"T12:00:00")).map(([,v])=>v);
+  if(N.length)L.push(`Noches tras deporte: ${N.filter(v=>v.r==="bien").length} bien, ${N.filter(v=>v.r==="baja").length} con bajada, ${N.filter(v=>v.r==="alta").length} altas`);
+  const B=(S.body||[]).slice().sort((a,b)=>new Date(a.d)-new Date(b.d)), kg=mean(B.filter(b=>b.kg!=null&&inW(b.d)).map(b=>b.kg));
+  if(kg)L.push(`Peso medio: ${f(kg)} kg`);
+  const W=B.filter(b=>b.waist!=null&&new Date(b.d)<end), w1=W.at(-1), w0=W.at(-2);
+  if(w1&&inW(w1.d))L.push(`Cintura: ${f(w1.waist)} cm${w0?` (antes ${f(w0.waist)})`:""}`);
+  return L.join("\n");
+}
+function openWeekSummary(){
+  const now=new Date(), ref=(now.getDay()+6)%7===0?addDays(now,-1):now; /* el lunes, la semana que acaba de terminar */
+  $("#wsum")?.remove();const el=document.createElement("div");el.className="sheet";el.id="wsum";
+  const L=weekSummaryText(ref).split("\n");
+  el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Resumen de la semana"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="title" style="font-size:26px">📊 ${esc(L[0])}</h2><button class="iconbtn" data-act="wsum-close" aria-label="Cerrar">${ICON.x}</button></div>
+   <div style="display:flex;flex-direction:column;gap:10px">${L.slice(1).map(x=>`<div style="background:var(--surface2);border-radius:12px;padding:10px 12px" class="small">${esc(x)}</div>`).join("")}</div>
+   <button class="ballbtn" data-act="wsum-copy">📋 Copiar el resumen</button></div>`;
+  el.dataset.txt=L.join("\n");$("#layer").appendChild(el);
+}
+function weekSumCard(){
+  const now=new Date(), wd=(now.getDay()+6)%7+1;
+  if(!(wd===7&&now.getHours()>=12)&&!(wd===1&&now.getHours()<14))return "";
+  return `<section class="card coach" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow" style="color:var(--ball)">Resumen de la semana</div><p class="small" style="margin:0">Entrenos, pádel, fallos, glucosa y cuerpo, en una pantalla.</p><button class="ghostbtn small" data-act="wsum">📊 Ver mi semana</button></section>`;
+}
 function resumeCard(){
   const s=openSession(); if(!s)return "";
   const d=rebuildDay(s), total=d?buildSteps(d).length:0, done=S.sets.filter(x=>x.sid===s.id).length, st=new Date(s.start);
@@ -2286,6 +2325,13 @@ function gelNow(){const s=P&&S.sessions.find(x=>x.id===P.sid);if(!s)return;const
   (s.gels=s.gels||[]).push({t:new Date().toISOString(),ex:st.e?st.e.id:null,blk:st.b?st.b.title:null});save();
   document.querySelectorAll("[data-act=gel-now]").forEach(b=>b.textContent=`🍬 Tomé gel (${s.gels.length})`);
   toast(`Gel apuntado a las ${new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}. Vuelve a mirar el sensor en unos 15 minutos.`)}
+/* En la última vuelta de un bloque te digo qué viene, para que lo vayas montando durante el descanso */
+function nextBlockHint(){
+  const nx=P.steps[P.i], prev=P.steps[P.i-1];if(!prev||nx.b!==prev.b)return "";
+  const rest=P.steps.slice(P.i), left=rest.filter(x=>x.b===nx.b).length, nb=rest.find(x=>x.b!==nx.b)?.b;
+  if(!nb||!nb.mat||left>nx.b.ex.length)return "";
+  return `<div class="small" style="max-width:360px;text-align:center;padding:10px 14px;border-radius:12px;background:var(--surface);color:var(--text)">⏭️ Después viene <b>${esc(nb.title)}</b>. Si puedes, ve montándolo: ${esc(nb.mat)}</div>`;
+}
 function showRest(sec){
   P.restTotal=sec; P.restEnd=Date.now()+sec*1000; P.cd=null;
   const nx=P.steps[P.i];
@@ -2294,6 +2340,7 @@ function showRest(sec){
    <div class="ring"><svg viewBox="0 0 240 240"><circle cx="120" cy="120" r="110" fill="none" stroke="#1a243a" stroke-width="14"/><circle id="rest-ring" cx="120" cy="120" r="110" fill="none" stroke="#3f7df4" stroke-width="14" stroke-linecap="round" stroke-dasharray="691" stroke-dashoffset="0"/></svg><output id="rest-out">${mmss(sec)}</output></div>
    <div style="text-align:center"><div class="small muted">${nx.b!==P.steps[P.i-1]?.b?`Bloque nuevo · ${esc(nx.b.title)}`:"Ahora"}</div><div style="font:800 28px var(--display)">${esc(nx.e.name)}</div><div class="small muted">Serie ${nx.set+1} de ${nx.e.sets}</div></div>
    ${nx.b!==P.steps[P.i-1]?.b&&nx.b.mat?`<div class="small" style="max-width:360px;text-align:center;padding:10px 14px;border-radius:12px;background:var(--surface);color:var(--text)">🧰 Prepara: ${esc(nx.b.mat)}</div>`:""}
+   ${nextBlockHint()}
    <div style="display:flex;gap:12px;width:100%;max-width:360px"><button class="ghostbtn" data-act="rest-add">+15"</button><button class="ghostbtn" style="background:var(--court);color:var(--ink)" data-act="rest-skip">Saltar</button></div>
    <div style="width:100%;max-width:360px">${gelBtn()}</div>
    <button class="ghostbtn small" style="max-width:360px;width:100%" data-act="undo-set">↶ Corregir la serie que acabas de apuntar</button>`;
@@ -2488,6 +2535,7 @@ async function shareSummary(){
 let FU={gel:null,fruit:null};
 const fuelSt=on=>on?"background:var(--ball);color:var(--ballInk)":"background:var(--surface);color:var(--muted)";
 function fuelHtml(){return `<div class="field"><label>Durante la actividad</label>
+  ${FU.gel>0?"":`<button class="ghostbtn small" data-act="fuel-none" style="margin:4px 0 10px">👌 Sin gel ni fruta</button>`}
   <div class="small muted" style="margin:2px 0 6px">¿Tomaste gel de glucosa?</div>
   <div class="chips">${[[0,"No"],[1,"1"],[2,"2"],[3,"3 o más"]].map(([v,n])=>`<button class="chip" data-act="fuel" data-k="gel" data-v="${v}" aria-pressed="${FU.gel===v}" style="${fuelSt(FU.gel===v)}">${n}</button>`).join("")}</div>
   <div class="small muted" style="margin:10px 0 6px">¿Comiste fruta?</div>
@@ -3106,9 +3154,12 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.03b";
+const APP_VERSION="2026.12.03c";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["⏭️","En la última vuelta de cada bloque, el descanso te dice qué viene después para que lo vayas montando.","2026.12.03c"],
+ ["👌","Al terminar una sesión o apuntar pádel, «Sin gel ni fruta» en un solo toque.","2026.12.03c"],
+ ["📊","Resumen de la semana en Progreso (y en Hoy los domingos por la tarde y los lunes por la mañana), con botón para copiarlo.","2026.12.03c"],
  ["🌙","La mañana después de hacer deporte de tarde, Hoy te pregunta cómo pasaste la noche. Un toque (y la glucosa al despertar si quieres): sale en el informe para el endocrino.","2026.12.03b"],
  ["🧘","Si haces la movilidad por tu cuenta, márcala con un toque en Hoy o tocando el día en Semana.","2026.12.03b"],
  ["🛠️","El calendario solo se marca «al día» cuando confirmas que el atajo funcionó, y la actividad de primera hora de la madrugada ya cuenta.","2026.12.03b"],
@@ -3259,6 +3310,10 @@ document.addEventListener("click",e=>{
     case "exit-discard":if(S.sets.some(x=>x.sid===P.sid)&&!confirm("¿Descartar la sesión y borrar las series que ya apuntaste?"))break;S.sessions=S.sessions.filter(s=>s.id!==P.sid);S.sets=S.sets.filter(s=>s.sid!==P.sid);save();closePlayer();render();break;
     case "exit-cancel":$("#exit")?.remove();if(P)P.lastTap=performance.now();break;
     case "save":saveSession();break;
+    case "wsum":openWeekSummary();break;
+    case "wsum-close":$("#wsum")?.remove();break;
+    case "wsum-copy":{const txt=$("#wsum")?.dataset.txt;if(!txt)break;(async()=>{try{await navigator.clipboard.writeText(txt);toast("Copiado")}catch(e){toast("No se pudo copiar")}})();break}
+    case "fuel-none":FU.gel=0;FU.fruit=0;fuelPaint();toast("Apuntado: sin gel ni fruta");break;
     case "fin-back":keepDraft();$("#finish")?.remove();F=null;if(P)P.lastTap=performance.now();break;
     case "needg-save":case "needg-skip":{const s=S.sessions.find(x=>x.id===t.dataset.id);if(!s)break;
       if(t.dataset.act==="needg-save"){const v=q=>parseFloat((($(q)?.value)||"").replace(",",".")),ok=x=>x>=20&&x<=600,a=v("#ng-a"),b=$("#ng-b")?v("#ng-b"):null;
