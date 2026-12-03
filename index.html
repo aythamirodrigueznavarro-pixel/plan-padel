@@ -1619,10 +1619,10 @@ function renderSemana(){
      <div class="legend"><span><i style="background:var(--court)"></i>Gimnasio</span><span><i style="background:var(--ball)"></i>Pádel y otros</span><span><i style="background:var(--surface2)"></i>Prevista</span></div>
    </section>
    ${weekOff===0||weekOff===1?planWeekCard(m0):""}
-   <section class="card" style="padding:6px">${DAYS.map(d0=>{const dt=dW(d0.wd),d=forDate(A[d0.wd],dt),isT=sameDay(dt,new Date()),ok=sessionsOn(dt).length>0,pad=workoutsOn(dt).filter(w=>w.padel);
+   <section class="card" style="padding:6px">${DAYS.map(d0=>{const dt=dW(d0.wd),d=forDate(A[d0.wd],dt),isT=sameDay(dt,new Date()),ses=sessionsOn(dt),pad=workoutsOn(dt).filter(w=>w.padel&&new Date(w.start)<=new Date()),ok=ses.length>0||(pad.length>0&&(dt<T0||!d.gym)); /* un día de solo pádel, jugado y apuntado, también cuenta como hecho */
      return `<div class="day ${isT?"today":""}" data-day="${d.wd}" data-off="${weekOff}" role="button" tabindex="0" aria-label="Ver la sesión del ${dt.toLocaleDateString("es-ES",{weekday:"long"})}" style="cursor:pointer"><div class="d"><small>${dt.toLocaleDateString("es-ES",{weekday:"short"}).replace(".","")}</small><b style="${isT?"color:var(--ball)":""}">${dt.getDate()}</b></div>
        <div>${compOn(dt)?`<div class="small" style="color:var(--heart);font-weight:700;margin-bottom:2px">🏆 ${esc(compOn(dt).name)} · sin gimnasio</div>`:""}<div style="font-weight:600">${esc(d.title)}</div><div class="small muted" style="margin:2px 0 6px">${esc(d.sub)}</div><div class="chips">${(wp?d.kinds.filter(k=>k!=="padel"):d.kinds).map(k=>chip(k,false)).join("")}${(d.done?[]:padOn(dt).filter(p=>{const k=localKey(dt);return !padPlayed(p,dt)&&!(p.skip&&p.skip[k])})).map(p=>`<span class="chip" style="background:color-mix(in srgb,var(--ball) 22%,transparent);color:var(--ball)">🎾 ${esc(PADS[p.kind]||"Pádel")} ${esc(p.h)}</span>`).join("")}${pad.length?`<span class="chip" style="background:color-mix(in srgb,var(--ball) 14%,transparent);color:var(--ball)">${ICON.watch} Pádel ${pad.reduce((a,w)=>a+w.minutes,0)}'</span>`:""}</div></div>
-       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${ok?'<span style="color:var(--ok);font-size:22px" aria-label="Hecha">✓</span>':""}${ok?`<span class="small muted num">${sessionsOn(dt).reduce((a,x)=>a+(+x.minutes||0),0)}'</span>`:d.gym&&!d.done?`<span class="small muted num">≈${estimateMinutes(materialize(d,dt))}'</span>`:""}<span class="muted" aria-hidden="true" style="font-size:20px">›</span></div></div>`}).join("")}</section>
+       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${ok?'<span style="color:var(--ok);font-size:22px" aria-label="Hecha">✓</span>':""}${ok?`<span class="small muted num">${(ses.length?ses:pad).reduce((a,x)=>a+(+x.minutes||0),0)}'</span>`:d.gym&&!d.done?`<span class="small muted num">≈${estimateMinutes(materialize(d,dt))}'</span>`:""}<span class="muted" aria-hidden="true" style="font-size:20px">›</span></div></div>`}).join("")}</section>
    <p class="small muted" style="margin:-6px 4px 0">Toca un día para ver sus ejercicios.</p>
    ${weekOff===0||weekOff===1?acwrCard():""}
    ${padelWeekCard(m0,m1)}
@@ -2566,7 +2566,9 @@ function openImport(){
   const el=document.createElement("div"); el.className="sheet"; el.id="imp";
   el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Importar datos de Salud">
    <h2 class="title">Datos de Salud</h2>
-   <p class="muted" style="margin:0">El atajo <b>Plan Pádel · Salud</b> copia tus entrenos del Apple Watch (Tenis = pádel, Fuerza funcional = gimnasio) y tu peso de la báscula. Después de ejecutarlo, pulsa el botón amarillo.</p>
+   <p class="muted" style="margin:0">El atajo <b>Plan Pádel · Salud</b> copia tus entrenos del Apple Watch (Tenis = pádel, Fuerza funcional = gimnasio) y tu peso de la báscula. El atajo solo los copia: <b>no suben hasta que vuelves aquí y pulsas el botón amarillo</b>.</p>
+   <ol class="small muted" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:2px"><li>Abre la app de la báscula para que pase el peso a Salud.</li><li>Ejecuta el atajo.</li><li>Vuelve aquí, pulsa el botón amarillo y, si el iPhone pregunta, «Pegar».</li></ol>
+   <p class="small muted" style="margin:0">Última importación: ${S.health.importedAt?new Date(S.health.importedAt).toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"}):"nunca"}.</p>
    <button class="ballbtn" data-act="imp-paste">📋 Pegar lo que copió el atajo</button>
    <details><summary class="small muted" style="cursor:pointer">Si el botón no funciona, pégalo a mano</summary>
    <div class="field" style="margin-top:8px"><label for="imp-txt">Mantén el dedo en el recuadro → Pegar</label><textarea id="imp-txt" rows="4" placeholder="PLANPADEL…"></textarea></div>
@@ -2606,7 +2608,8 @@ function importHealth(raw){
   const seenW=new Set(S.health.workouts.map(w=>w.id)); wo.forEach(w=>{if(!seenW.has(w.id))S.health.workouts.push(w)});
   S.health.glucose.sort((a,b)=>new Date(a.t)-new Date(b.t)); S.health.glucose=S.health.glucose.slice(-20000); S.health.workouts=S.health.workouts.slice(-400);
   S.health.importedAt=new Date().toISOString(); save();
-  toast(nb&&!gl.length&&!wo.length?`Importadas ${nb} medidas de la báscula`:`Importado: ${gl.length} glucosas, ${wo.length} entrenos${nb?` y ${nb} pesajes`:""}`); return null;
+  const lastKg=(S.body||[]).filter(b=>b.kg!=null).map(b=>+new Date(b.d)).sort((a,b)=>a-b).at(-1);
+  toast(nb&&!gl.length&&!wo.length?`Importadas ${nb} medidas de la báscula`:`Importado: ${gl.length} glucosas, ${wo.length} entrenos${nb?` y ${nb} pesajes`:lastKg?`. Sin pesajes nuevos: el último es del ${new Date(lastKg).toLocaleDateString("es-ES",{day:"numeric",month:"long"})}`:""}`); return null;
 }
 async function exportData(){
   /* Glucosa: solo los últimos 14 días y una lectura cada 15 minutos (el archivo completo no cabe en un mensaje) */
@@ -3068,9 +3071,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.02a";
+const APP_VERSION="2026.12.03a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["✅","En Semana, los días en que solo juegas al pádel también salen con el tic verde. Y al importar datos de Salud la app te explica los pasos y te avisa si no ha llegado ningún peso nuevo.","2026.12.03a"],
  ["⏱️","La duración que te digo de cada sesión ahora cuenta el tiempo real que tardas en cambiar de bloque (barra, discos, material), según tus sesiones del 30-11 y el 1-12.","2026.12.02a"],
  ["🛠️","Revisión nocturna: la glucosa que apuntas antes de jugar sale puesta al apuntar el partido; volver a la sesión ya no borra lo escrito; un partido de la mañana sin apuntar no te manda hacer pierna; y varios arreglos más pequeños.","2026.11.29e"],
  ["🎾","También en el pádel: para guardar un partido o clase hay que poner la glucosa antes y después y decir si tomaste gel y fruta.","2026.11.29d"],
