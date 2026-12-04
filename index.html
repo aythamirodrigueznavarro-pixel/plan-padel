@@ -730,7 +730,10 @@ const effShort=()=>{const o=dayOpts();return o.short!=null?!!o.short:postComp()&
 const effCompete=()=>{const o=dayOpts();return o.compete!=null?!!o.compete:!!compOn(addDays(new Date(),1))};
 /* Lo que toca hoy. Orden: lo ya hecho hoy manda → día de competición → la sesión que elegiste tú a mano
    → fin de semana → entre semana, el reparto de planWeek (el mismo que ven Semana y el calendario). */
+const forcedGym=(now=new Date())=>{const o=((S.opts||{})[dayKey(now)])||{};if(!o.force||!GYM_IDS.includes(o.swap)||sessionsOn(now).some(s=>gymIdOf(s)===o.swap))return null;return o.swap}; /* elegida en «Entrenos que te faltan»; una vez hecha, deja de mandar */
 const todayBase=()=>{const now=new Date(),o=dayOpts(),st=weekState(now),wd=st.todayWd,nat=DAYS[wd-1],pl=weekPlanned(st.m);
+  const fg=forcedGym(now);if(fg)return placed(fg,wd,true);
+  if(o.force&&sessionsOn(now).some(s=>gymIdOf(s)===o.swap)){const s0=sessionsOn(now).find(x=>gymIdOf(x)===o.swap);return s0.dayId==="D-act"?{...ACTIVATION,wd}:placed(o.swap,wd,pl)}
   if(st.doneToday){const s0=sessionsOn(now).find(x=>gymIdOf(x)===st.doneToday);return s0&&s0.dayId==="D-act"?{...ACTIVATION,wd}:placed(st.doneToday,wd,pl)}
   if(compOn(now))return compDayObj(now); /* el día que compites, nada de gimnasio: calentamiento competitivo */
   const sw=o.swap&&!o.autoSwap&&!playedToday(now)&&[...DAYS,ACTIVATION,HOME].find(x=>x.id===o.swap); /* «Hacer esta sesión hoy» (aunque sea tarde) */
@@ -740,7 +743,7 @@ const todayBase=()=>{const now=new Date(),o=dayOpts(),st=weekState(now),wd=st.to
   let base=p?placed(p,wd,pl):restDay(wd);
   if(base.id==="A"&&effCompete())base=SESSION_B; /* la víspera de competir, nada de pierna pesada */
   return base};
-const today=()=>{const o=dayOpts();return materialize(todayBase(),new Date(),{...o,short:effShort(),compete:effCompete()&&!weekState().doneToday})}; /* si ya hiciste la D, no se convierte en activación */
+const today=()=>{const o=dayOpts();return materialize(todayBase(),new Date(),{...o,short:effShort(),compete:effCompete()&&(!!forcedGym()||!weekState().doneToday)})}; /* si ya hiciste la D, no se convierte en activación */
 /* El día después de competir: pierna (D) en versión corta o descanso */
 function postCompCard(){
   const now=new Date(), st=weekState(now);
@@ -835,10 +838,14 @@ const weekPlanned=m=>!!(S.planned||{})[localKey(m)];
    salvo la activación del viernes). Sin planificar, las sesiones futuras no se adelantan; planificada, sí, si encaja mejor. */
 function planWeek(now=new Date(),optsIn){
   const st=weekState(now), o=optsIn||((S.opts||{})[localKey(now)])||{}, planned=weekPlanned(st.m);
-  const rem=[...PRIO.filter(id=>st.missed.includes(id)),...PRIO.filter(id=>natWd(id)>=st.todayWd&&!st.doneIds.has(id)&&!st.skipped.has(id)&&!st.missed.includes(id))];
+  const later={};for(let wd=st.todayWd+1;wd<=7;wd++){const f=forcedGym(addDays(st.m,wd-1));if(f&&!st.doneIds.has(f))later[wd]=f} /* puestas a mano en los próximos días */
+  let rem=[...PRIO.filter(id=>st.missed.includes(id)),...PRIO.filter(id=>natWd(id)>=st.todayWd&&!st.doneIds.has(id)&&!st.skipped.has(id)&&!st.missed.includes(id))];
+  rem=rem.filter(id=>!Object.values(later).includes(id));
   const W={A:4,D:3,B:2,C:1}, days=[], plan={};
   for(let wd=st.todayWd;wd<=5;wd++){
     const isToday=wd===st.todayWd, dDay=addDays(st.m,wd-1);
+    if(isToday&&forcedGym(now)){days.push({wd,fixed:forcedGym(now)});continue}
+    if(later[wd]){days.push({wd,fixed:later[wd]});continue}
     if(isToday&&st.doneToday){days.push({wd,fixed:st.doneToday});continue}
     if(isToday&&o.swap&&!o.autoSwap&&GYM_IDS.includes(o.swap)&&!playedToday(now)&&!compOn(dDay)){days.push({wd,fixed:o.swap});continue} /* la que elegiste a mano para hoy (aunque sea tarde) */
     if(isToday&&(o.swap==="X"||o.swap==="H")&&!o.autoSwap){days.push({wd,comp:true});continue} /* «Hoy, solo movilidad»: lo de hoy se recoloca */
@@ -907,6 +914,7 @@ function weekAssign(off){
   for(let wd=from;wd<=7;wd++){
     const dt=addDays(m,wd-1);
     if(off===0&&wd===from){res[wd]={...todayBase(),wd};continue}
+    const fg=off===0&&forcedGym(dt);if(fg&&!weekState(now).doneIds.has(fg)){res[wd]=placed(fg,wd,true);continue}
     if(compOn(dt)){res[wd]=compDayObj(dt);continue}
     if(wd>5){if(wp)res[wd]=weekendObj(dt);continue}
     const id=p[wd];
@@ -952,7 +960,8 @@ function calLines(){
   const p0=st.todayWd<=5?planWeek(now).plan:{};
   for(let wd=1;wd<=7;wd++){const dt=addDays(st.m,wd-1);
     if(wd<st.todayWd){sessionsOn(dt).filter(x=>GYM_IDS.includes(gymIdOf(x))).forEach(x=>gym(dt,gymIdOf(x),true,x))}
-    else if(wd===st.todayWd){if(st.doneToday)sessionsOn(dt).filter(x=>GYM_IDS.includes(gymIdOf(x))).forEach(x=>gym(dt,gymIdOf(x),true,x));else if(wd<=5&&!dayClosed(now)){const tid=gymIdOf({dayId:todayBase().id});if(GYM_IDS.includes(tid))gym(dt,tid,false)}}
+    else if(wd===st.todayWd){if(st.doneToday)sessionsOn(dt).filter(x=>GYM_IDS.includes(gymIdOf(x))).forEach(x=>gym(dt,gymIdOf(x),true,x));else if(forcedGym(now)||(wd<=5&&!dayClosed(now))){const tid=gymIdOf({dayId:todayBase().id});if(GYM_IDS.includes(tid))gym(dt,tid,false)}}
+    else if(forcedGym(dt)&&!st.doneIds.has(forcedGym(dt)))gym(dt,forcedGym(dt),false);
     else if(wd<=5&&p0[wd])gym(dt,p0[wd],false);
     padel(dt);if(wd<=st.todayWd)played(dt);night(dt)}
   /* y la siguiente, si ya la planificaste */
@@ -1321,7 +1330,7 @@ function rescheduleCard(){
   const now=new Date(), st=weekState(now);
   if(!st.missed.length)return dailyCard(st);
   const wpl=weekPlanned(st.m), miss=st.missed.map(id=>`<b>${esc(shortTitle(id))}</b>${wpl?"":` (${dayName(natWd(id))})`}`).join(" y ");
-  if(st.todayWd>5)return `<section class="card coach"><div class="eyebrow" style="color:var(--ball)">Tu semana</div><p style="margin:6px 0 0">Esta semana se quedó sin hacer ${miss}. No ${st.missed.length>1?"las":"la"} recuperes el fin de semana: el lunes empieza otra y seguimos. No pasa nada.</p></section>`;
+  if(st.todayWd>5)return `<section class="card coach"><div class="eyebrow" style="color:var(--ball)">Tu semana</div><p style="margin:6px 0 0">Esta semana se quedó sin hacer ${miss}. Si te apetece, puedes poner${st.missed.length>1?"las":"la"} el sábado o el domingo en «Entrenos que te faltan», más abajo. Y si no, no pasa nada: el lunes empieza otra.</p></section>`;
   if(st.doneToday||compOn(now))return "";
   const o=dayOpts(), played=playedToday(now), busyT=o.matchSoon===true||played;
   if(o.matchSoon===undefined&&!played&&!(weekPlanned(st.m)&&!o.ask))return askDayHtml("Reorganizar tu semana",`${st.missed.length>1?"Te quedaron pendientes":"Te quedó pendiente"} ${miss}. Te digo qué hacer hoy, pero antes:`);
@@ -1445,6 +1454,61 @@ function coachNotes(){
   </section>`;
 }
 
+/* Elegir cualquier sesión pendiente, el día que sea: se avisa de lo que conviene saber, pero decides tú */
+function gymWarnings(id,off=0){
+  const now=new Date(), dt=addDays(now,off), st=weekState(now), w=[], legs=LEGS.has(id), D=off?"Ese día":"Hoy";
+  const gymAt=i=>{if(i<0)return sessionsOn(addDays(now,i)).map(gymIdOf);if(i===0)return st.doneToday?[st.doneToday]:[];const f=forcedGym(addDays(now,i));return f?[f]:[]};
+  const pend=padOn(dt).filter(p=>!(p.skip&&p.skip[localKey(dt)])&&!padPlayed(p,dt)&&(off>0||new Date(localKey(dt)+"T"+p.h+":00")>now));
+  if(compOn(dt))w.push(D+" compites.");
+  if(!off&&st.doneToday&&st.doneToday!==id)w.push(`Hoy ya has hecho la ${st.doneToday}: sería la segunda sesión del día.`);
+  if(!off&&legs&&playedToday(now))w.push("Hoy ya has jugado y esta sesión carga las piernas.");
+  if(legs&&gymAt(off-1).some(x=>x!==id&&LEGS.has(x)))w.push("El día anterior ya hay pierna y esta sesión también la carga.");
+  if(legs&&pend.length)w.push(`${D} tienes pádel y esta sesión carga las piernas.`);
+  if(compOn(addDays(dt,1)))w.push(id==="D"?"Al día siguiente compites: se pone la activación corta en vez de la D completa.":legs?"Al día siguiente compites y esta sesión carga las piernas.":"Al día siguiente compites.");
+  if(!off&&playedToday(now))w.push("Después de jugar, mira tu glucosa antes de empezar.");
+  return w;
+}
+const dayLbl=off=>{const d=addDays(new Date(),off);return off===0?"Hoy":off===1?"Mañana":d.toLocaleDateString("es-ES",{weekday:"short"}).replace(".","")+" "+d.getDate()};
+function chooseGym(id,off=0){
+  if(!GYM_IDS.includes(id))return false;
+  const now=new Date(), dt=addDays(now,off), k=dayKey(dt);S.opts=S.opts||{};
+  if(off===0&&sessionsOn(now).some(s=>gymIdOf(s)===id)){toast("Esa sesión ya la has hecho hoy");return false}
+  if(forcedGym(dt)===id){const o=S.opts[k];delete o.swap;delete o.force;delete o.autoSwap;save();toast("Quitada de "+dayLbl(off).toLowerCase());return true}
+  const w=gymWarnings(id,off);
+  if(w.length&&!confirm(`Antes de poner la ${id} (${dayLbl(off).toLowerCase()}):\n\n• ${w.join("\n• ")}\n\n¿La pongo igualmente?`))return false;
+  for(let i=0;i<=7;i++){const o=S.opts[dayKey(addDays(now,i))];if(o&&o.force&&o.swap===id){delete o.swap;delete o.force}} /* cada sesión, en un solo día */
+  S.opts[k]={...(S.opts[k]||{}),swap:id,force:true,autoSwap:false};save();
+  toast(off?`${id} puesta para ${dayLbl(off).toLowerCase()}`:`Hoy haces la ${id}: dale a «Empezar sesión»`);return true;
+}
+/* Una fila por sesión pendiente, con los días que quedan de la semana */
+function gymPlanRows(){
+  const now=new Date(), st=weekState(now), left=GYM_IDS.filter(id=>!st.doneIds.has(id));
+  const wa=weekAssign(0), days=[];for(let wd=st.todayWd;wd<=7;wd++)days.push({off:wd-st.todayWd,id:wd===st.todayWd?(st.doneToday?null:gymIdOf({dayId:todayBase().id})):wa[wd]&&wa[wd].gym?gymIdOf({dayId:wa[wd].id}):null});
+  return left.map(id=>{const m=materialize(placed(id,st.todayWd,true),now);
+    return `<div style="display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;background:var(--surface2)"><div style="display:flex;justify-content:space-between;gap:10px"><b class="small">${esc(m.title)}</b><span class="small muted num" style="white-space:nowrap">≈${estimateMinutes(m)}'</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${days.map(x=>{const on=x.id===id;return `<button class="chip" data-act="gym-day" data-id="${id}" data-off="${x.off}" aria-pressed="${on}" style="text-transform:capitalize;padding:8px 14px;background:${on?"var(--ball)":"var(--surface)"};color:${on?"var(--ballInk)":"var(--muted)"}">${on?"✓ ":""}${dayLbl(x.off)}</button>`}).join("")}</div></div>`}).join("");
+}
+const gymLeft=()=>{const st=weekState();return st.m<monday(BLOCK_START)?[]:GYM_IDS.filter(id=>!st.doneIds.has(id))};
+function pendingGymCard(){
+  const st=weekState(), left=gymLeft();if(!left.length)return "";
+  const open=st.missed.length>0||st.todayWd>=4;
+  return `<section class="card"><details${open?" open":""}><summary class="eyebrow" style="cursor:pointer">Entrenos que te faltan esta semana (${left.length})</summary>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><p class="small muted" style="margin:0">Toca el día en que quieres hacer cada uno. El lunes empieza semana nueva.</p>${gymPlanRows()}</div></details></section>`;
+}
+/* Al apuntar pádel (o cuando quieras): recolocar lo que falta */
+function openGymPlan(){
+  const old=$("#gymplan"), sc=old?old.querySelector(".panel").scrollTop:0;old?.remove();
+  if(!gymLeft().length)return;
+  const el=document.createElement("div");el.className="sheet";el.id="gymplan";
+  el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Recolocar tus entrenos">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="title" style="font-size:28px">¿Cuándo haces lo que falta?</h2><button class="iconbtn" data-act="gymplan-close" aria-label="Cerrar">${ICON.x}</button></div>
+   <p class="small muted" style="margin:0">Pádel apuntado. Si quieres gimnasio hoy, mañana o el fin de semana, toca el día. Si no, cierra y se queda como está.</p>
+   ${gymPlanRows()}
+   ${calStale()?calStaleCard():""}
+   <button class="ballbtn" data-act="gymplan-close">Listo</button></div>`;
+  $("#layer").appendChild(el);el.querySelector(".panel").scrollTop=sc;
+}
+
 /* Botón para elegir la sesión de casa (o volver a lo que tocaba) */
 function homeBtn(d,done,md,now){
   if(done||md||compOn(now)||d.kinds.includes("compite"))return "";
@@ -1485,6 +1549,7 @@ function renderHoy(){
      ${homeBtn(d,done,md,now)}
      ${md||GYM_IDS.includes(d.id)||d.id==="D-act"||d.id==="H"?"":ownMobBtn(now)}
    </section>
+   ${pendingGymCard()}
    ${playedTodayCard()}
    ${recoveryCard()}
    ${fuelCard()}
@@ -3048,6 +3113,7 @@ function savePadelLog(){
   if(w)Object.assign(w,rec);else S.health.workouts.push({id:wid,src:"manual",...rec});
   if(PL.plan){const it=(S.pad||[]).find(x=>x.id===PL.plan)||(S.comps||[]).find(x=>x.id===PL.plan);if(it)(it.logged=it.logged||{})[localKey(st)]=wid}
   save();$("#padellog")?.remove();toast(w?"Partido actualizado":"Pádel apuntado");render();checkBadges();
+  if(!w&&Date.now()-st<36*36e5)openGymPlan(); /* ¿recolocamos el gimnasio? */
 }
 const isDiary=w=>w.legs!=null||w.res!=null||w.move!=null||(w.fails&&w.fails.length>0)||!!w.note;
 function plScale(k,lo,hi){return `<div><div class="small muted" style="display:flex;justify-content:space-between"><span style="color:var(--text);font-weight:600">${k==="legs"?"Piernas":"¿Llegabas a las bolas?"}</span><span>${lo} → ${hi}</span></div>
@@ -3192,9 +3258,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.03d";
+const APP_VERSION="2026.12.04a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🔁","Recoloca tú el gimnasio: al apuntar pádel, y en «Entrenos que te faltan», toca el día (hoy, mañana, sábado o domingo) para cada sesión pendiente. La app te avisa de lo que conviene saber y tú decides.","2026.12.04a"],
  ["💬","Comentario en cada ejercicio: en el propio ejercicio o en el descanso, con un toque (No me sale, Se me da mal, Muy pesado…) o escribiendo. La próxima vez te lo recuerda y sale en el resumen de la semana y en la copia de tus datos.","2026.12.03d"],
  ["⏭️","En la última vuelta de cada bloque, el descanso te dice qué viene después para que lo vayas montando.","2026.12.03c"],
  ["👌","Al terminar una sesión o apuntar pádel, «Sin gel ni fruta» en un solo toque.","2026.12.03c"],
@@ -3384,7 +3451,7 @@ document.addEventListener("click",e=>{
     case "match-later":setDayOpt("matchLater",true);setDayOpt("matchSoon",false);autoPlan();render();break;
     case "match-ask":setDayOpt("ask",true);render();break;
     case "match-reset":{const o=dayOpts();delete o.matchSoon;delete o.matchLater;if(o.autoSwap){delete o.swap;delete o.autoSwap}S.opts[dayKey()]=o;save();render();break}
-    case "plan-apply":{const id=t.dataset.id;setDayOpt("autoSwap",false);setDayOpt("swap",id!=="X"&&id===DAYS[(new Date().getDay()+6)%7].id?null:id);render();window.scrollTo(0,0);toast(id==="X"?"Hoy, movilidad":id==="H"?"Hoy, en casa":"Hoy toca la "+id);break} /* «solo movilidad» se guarda siempre, también el miércoles */
+    case "plan-apply":{const id=t.dataset.id;setDayOpt("force",false);setDayOpt("autoSwap",false);setDayOpt("swap",id!=="X"&&id===DAYS[(new Date().getDay()+6)%7].id?null:id);render();window.scrollTo(0,0);toast(id==="X"?"Hoy, movilidad":id==="H"?"Hoy, en casa":"Hoy toca la "+id);break} /* «solo movilidad» se guarda siempre, también el miércoles */
     case "skip-missed":{const st=weekState();S.skip=S.skip||{};const k=dayKey(st.m);S.skip[k]=[...new Set([...(S.skip[k]||[]),...st.missed])];save();render();toast("Vale, seguimos con lo que queda de semana");break}
     case "go-progreso":tab="progreso";render();window.scrollTo(0,0);break;
     case "share-summary":shareSummary();break;
@@ -3481,8 +3548,10 @@ document.addEventListener("click",e=>{
     case "rep-close":$("#report")?.remove();break;
     case "rep-print":window.print();break;
     case "day-close":$("#dayview")?.remove();break;
-    case "day-swap":if(weekState().doneToday){toast("Hoy ya has hecho gimnasio");break}if(playedToday()||compOn(new Date())){toast(compOn(new Date())?"Hoy compites: hoy no toca gimnasio":"Hoy ya jugaste: hoy no toca gimnasio");break}setDayOpt("autoSwap",false);setDayOpt("swap",t.dataset.id);$("#dayview")?.remove();tab="hoy";render();window.scrollTo(0,0);toast("Hoy haces esta sesión");break;
-    case "day-unswap":setDayOpt("autoSwap",false);setDayOpt("swap",null);$("#dayview")?.remove();tab="hoy";render();window.scrollTo(0,0);break;
+    case "day-swap":if(chooseGym(t.dataset.id,0)){$("#dayview")?.remove();tab="hoy";render();window.scrollTo(0,0)}break;
+    case "gym-day":if(chooseGym(t.dataset.id,+t.dataset.off)){render();if($("#gymplan"))openGymPlan()}break;
+    case "gymplan-close":$("#gymplan")?.remove();render();break;
+    case "day-unswap":setDayOpt("force",false);setDayOpt("autoSwap",false);setDayOpt("swap",null);$("#dayview")?.remove();tab="hoy";render();window.scrollTo(0,0);break;
     case "toggle-short":setDayOpt("short",!effShort());render();break;
   }
 });
