@@ -122,6 +122,8 @@ nav.tabs button[aria-selected="true"]{color:var(--ball)}
 .stepper button{width:50px;height:50px;border-radius:14px;background:var(--surface2);font-size:24px;font-weight:600}
 .stepper button:active{background:#25324e}
 .stepper output{font:700 40px var(--body);font-variant-numeric:tabular-nums;min-width:92px;text-align:center}
+.rest.peek{display:none}
+#restpill{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top,0px));z-index:90;background:var(--court);color:var(--ink);border:0;border-radius:999px;padding:11px 18px;font:700 15px var(--body);box-shadow:0 6px 20px rgba(0,0,0,.45);white-space:nowrap}
 .rest{position:fixed;inset:0;z-index:50;background:rgba(8,14,26,.97);display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;overscroll-behavior:contain;gap:18px;padding:24px;animation:fade .25s ease}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .ring{position:relative;width:240px;height:240px}
@@ -1734,6 +1736,7 @@ function renderProgreso(){
   $("#view").innerHTML=`<div class="stack">
    <header style="padding-top:8px"><div class="eyebrow">Desde marzo de 2026</div><h1 class="big">Progreso</h1></header>
    <button class="ghostbtn" data-act="wsum">📊 Resumen de la semana</button>
+   ${testsCard()}
    ${padelInsightsCard()}
    ${jumpCard()}
    <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px">
@@ -1758,12 +1761,56 @@ function renderProgreso(){
      <p class="small muted" style="margin:0 0 10px">Tus registros viven solo en este iPhone. Guarda una copia de vez en cuando (en Archivos o iCloud) por si cambias de móvil.${S.lastBackup?` Última copia: ${new Date(S.lastBackup).toLocaleDateString("es-ES",{day:"numeric",month:"long"})}.`:" Aún no has guardado ninguna."} Las fotos de progreso no van en la copia: si las quieres conservar, guárdalas también en tu carrete.</p>
      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghostbtn small" data-act="backup">Guardar copia</button><label class="ghostbtn small" style="text-align:center;cursor:pointer">Restaurar copia<input type="file" id="restore" accept="application/json,.json" hidden></label></div><p class="small muted" style="margin:0">Las fotos de progreso no van en la copia: se quedan solo en este iPhone.</p>
    </section>
-   <section class="card"><div class="eyebrow" style="margin-bottom:4px">Tests del bloque</div>
-     <p class="small muted" style="margin:0 0 6px">Hazlos al empezar y al terminar cada bloque, con el mismo calentamiento. Así sabremos si mejoras en pista y no solo en el gimnasio.</p>
-     ${btestsNow().map(t=>{const h=((S.tests||{})[t.id]||[]);const last=h.at(-1),first=h[0];return `<div class="row"><div style="min-width:0"><div style="font-weight:600">${t.n}</div><div class="small muted">${last?`Último: ${esc(last.v)} ${t.u} · ${new Date(last.d).toLocaleDateString("es-ES",{day:"numeric",month:"short"})}${h.length>1?` · empezaste en ${esc(first.v)}`:""}`:esc(t.how)}</div></div><div style="display:flex;gap:6px;align-items:center"><input id="t-${t.id}" inputmode="decimal" placeholder="${t.u}" aria-label="${t.n}" style="width:72px;background:var(--surface2);border:0;border-radius:10px;padding:8px;text-align:center"><button class="chip" style="background:var(--court);color:var(--ink)" data-act="test-save" data-id="${t.id}">Guardar</button></div></div>`}).join("")}
-   </section>
   </div>`;
 }
+/* Tests del bloque: se pueden hacer cualquier día, con los pasos, el vídeo y (si hace falta) cronómetro */
+const THOW={
+ longitud:{v:"longitud",mat:"Cinta métrica y una línea en el suelo.",steps:["Pies a la anchura de la cadera, con las puntas justo detrás de la línea.","Baja a media sentadilla llevando los brazos atrás.","Lanza los brazos al frente y salta hacia delante lo más lejos que puedas.","Cae con los dos pies y aguanta quieto 2 segundos. Si das un paso o apoyas las manos, no vale.","Mide desde la línea hasta el talón que haya quedado más cerca de ella.","3 intentos con 1 minuto de pausa. Apunta el mejor, en centímetros."]},
+ frenada5:{v:"frenada",mat:"Dos marcas en el suelo a 5 metros: A (salida) y B.",watch:1,steps:["Colócate detrás de la marca A, en posición de espera, mirando a B.","Al pitido, sprint hasta B.","Frena, toca o pisa la línea B con un pie y date la vuelta.","Sprint de vuelta y cruza A a tope, sin frenar antes.","2 intentos con 2 minutos de pausa. Apunta el mejor, en segundos (por ejemplo 2,85).","Lo más fiable es que alguien te cronometre. Si estás solo, usa el cronómetro de abajo con el móvil en una silla junto a A, y hazlo siempre igual."]},
+ dominadas:{v:"dominada",mat:"Barra de dominadas.",steps:["Antes, 2 series suaves de calentamiento.","Agarre con las palmas al frente, algo más ancho que los hombros.","Empieza colgado con los brazos estirados.","Sube hasta que la barbilla pase la barra y baja hasta estirar del todo.","Sin balanceo ni patada. Cuenta solo las completas. Un intento."]},
+ km15:{mat:"Cinta con el 1 % de inclinación.",steps:["Calienta 10 minutos suaves, con 2 o 3 cambios de ritmo cortos.","Pon el 1 % de inclinación y la distancia a cero.","Corre 1,5 km lo más rápido que puedas aguantar de forma pareja: no salgas a tope.","Apunta el tiempo en minutos y segundos separados por una coma: 6,45 son 6 minutos y 45 segundos.","Es un esfuerzo muy fuerte: mide la glucosa antes, ten el gel a mano y para si notas síntomas."]},
+ rsa6:{v:"rsa",mat:"Dos marcas a 5 metros.",watch:1,steps:["Ida y vuelta de 5 m con giro, 6 veces, con 20 segundos de pausa.","Cronometra cada una y apunta la media, en segundos.","Es un esfuerzo muy fuerte: mide la glucosa antes."]},
+ caida30:{v:"caida",mat:"Cajón de 30 cm.",steps:["Déjate caer del cajón, sin saltar hacia arriba.","Al tocar el suelo, rebota lo más alto y rápido que puedas.","Mídelo con 📏 (cámara lenta). El mejor de 3, en centímetros."]}};
+const testDate=d=>new Date(d).toLocaleDateString("es-ES",{day:"numeric",month:"short"});
+function testsCard(){
+  return `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow">Tests del bloque</div>
+    <p class="small muted" style="margin:0">Puedes hacerlos cualquier día: toca «Hacer». Mejor al principio de una sesión, descansado y tras calentar. Se repiten al terminar el bloque, de la misma forma, para ver cuánto mejoras.</p>
+    ${btestsNow().map(t=>{const h=((S.tests||{})[t.id]||[]),last=h.at(-1),first=h[0];return `<div class="row"><div style="min-width:0"><div style="font-weight:600">${t.n}</div><div class="small muted">${last?`Último: ${fmtNum(last.v)} ${t.u} · ${testDate(last.d)}${h.length>1?` · empezaste en ${fmtNum(first.v)}`:""}`:"Sin hacer todavía"}</div></div><button class="chip" style="background:var(--court);color:var(--ink);padding:9px 16px" data-act="test-open" data-id="${t.id}">${last?"Repetir":"Hacer"}</button></div>`}).join("")}
+  </section>`;
+}
+let TW=null;
+function testWatchStop(){if(TW){clearInterval(TW.iv);TW=null;if(!(P&&P.start))audioIdle()}}
+function testClose(){testWatchStop();$("#testsheet")?.remove()}
+function openTest(id){
+  const t=BTESTS.find(x=>x.id===id),h=THOW[id];if(!t||!h)return;testClose();
+  const el=document.createElement("div");el.className="sheet";el.id="testsheet";
+  el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Test ${esc(t.n)}">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="title" style="font-size:26px">${esc(t.n)}</h2><button class="iconbtn" data-act="test-close" aria-label="Cerrar">${ICON.x}</button></div>
+   <div class="small" style="padding:10px 14px;border-radius:12px;background:var(--surface2);color:var(--text)">🧰 ${esc(h.mat)}</div>
+   <ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--text)">${h.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>
+   <p class="small muted" style="margin:0">${ICON.drop} Mira tu glucosa antes y ten azúcar rápido a mano.</p>
+   ${h.v?`<button class="ghostbtn small" data-video="${h.v}">▶️ Ver cómo es el movimiento</button>`:""}
+   ${h.watch?`<div style="display:flex;flex-direction:column;gap:8px;align-items:center;padding:12px;border-radius:14px;background:var(--surface2)"><output id="tw-out" class="num" style="font:700 44px var(--body)">0,00</output><button class="ballbtn" id="tw-btn" data-act="test-watch" style="width:100%">⏱ Empezar (cuenta de 5")</button></div>`:""}
+   <div class="field"><label for="t-${id}">Tu resultado (${t.u})</label><input id="t-${id}" inputmode="decimal" placeholder="${t.u}"></div>
+   <button class="ballbtn" data-act="test-save" data-id="${id}">Guardar resultado</button></div>`;
+  $("#layer").appendChild(el);
+}
+/* Cronómetro de los sprints: 5" de cuenta, pitido de salida y un toque para parar */
+function testWatch(){
+  const out=$("#tw-out"),btn=$("#tw-btn");if(!out)return;
+  if(TW){
+    if(Date.now()<TW.go){testWatchStop();out.textContent="0,00";btn.textContent='⏱ Empezar (cuenta de 5")';return}
+    const sec=(Date.now()-TW.go)/1000,txt=sec.toFixed(2).replace(".",",");testWatchStop();out.textContent=txt;btn.textContent="⏱ Otro intento";
+    const inp=$("#testsheet input"),old=parseFloat((inp.value||"").replace(",","."));
+    if(sec>=1&&!(old>0&&old<=sec)&&!$("#testsheet [data-id=rsa6]"))inp.value=txt;
+    return}
+  audioUnlock();TW={go:Date.now()+5000,cd:null,started:false};btn.textContent="Cancelar";
+  TW.iv=setInterval(()=>{if(!TW||!$("#tw-out"))return testWatchStop();const d=(Date.now()-TW.go)/1000;
+    if(d<0){const c=Math.ceil(-d);out.textContent="en "+c;if(c<=3&&TW.cd!==c){TW.cd=c;beepShort()}return}
+    if(!TW.started){TW.started=true;beepGo();vibrate(120);btn.textContent="PARAR"}
+    out.textContent=d.toFixed(2).replace(".",",")},40);
+}
+
 /* Molestias de las últimas 8 semanas: lo peor de cada semana por zona */
 function painCard(){
   const ses=[...S.sessions.filter(s=>s.status!=="en curso"),...S.health.workouts.filter(w=>w.padel&&w.pain).map(w=>({start:w.start,knee:w.pain.rodilla??0,pain:w.pain}))], Z=[{k:"knee",n:"Rodilla"},...PAINZ.map(z=>({k:z.k,n:z.n}))]; /* también lo que apuntas en el pádel */
@@ -2315,20 +2362,22 @@ function tick(){
     if(o)o.textContent=mmss(left);
     const cs=Math.ceil(left); if(cs>=1&&cs<=3&&P.cd!==cs&&P.restTotal>5){P.cd=cs;beepShort()}
     if(c)c.style.strokeDashoffset=String(691*(1-Math.max(0,left)/P.restTotal));
-    if(left<=0){P.restEnd=0;vibrate([200,100,200]);beep();const r=$("#rest");if(r)r.remove()}
+    const pill=$("#restpill");if(pill)pill.textContent=`⏱ Descanso ${mmss(Math.max(0,left))} · volver`;
+    if(P.peek&&P.peek.auto&&left<=PEEK_BACK&&left>0){restBack();toast("Quedan "+Math.ceil(left)+" segundos: prepárate");vibrate([150,80,150]);beepShort()}
+    if(left<=0){P.restEnd=0;vibrate([200,100,200]);beep();restBack();const r=$("#rest");if(r)r.remove()}
   }
 }
-/* Cronómetro de los ejercicios por tiempo: 3" para colocarte, cuenta atrás con pitidos y,
+/* Cronómetro de los ejercicios por tiempo: 5" para colocarte, cuenta atrás con pitidos y,
    si es por lado, 5" para cambiar. Si el ejercicio solo se mide en segundos, la serie se apunta sola al acabar. */
 function startHold(){
   const st=P.steps[P.i], e=st.e, sec=Math.max(5,+P.vals.seg||e.defaults.seg||30), two=perSide(e);
-  const ph=[{l:"Colócate",s:3,p:1},{l:two?"Primer lado":"¡Ya!",s:sec}];
+  const ph=[{l:"Colócate",s:5,p:1},{l:two?"Primer lado":"¡Ya!",s:sec}];
   if(two)ph.push({l:"Cambia de lado",s:5,p:1},{l:"Segundo lado",s:sec});
-  P.hold={ph,k:0,end:Date.now()+3000,cd:null,auto:e.metrics.length===1};
+  P.hold={ph,k:0,end:Date.now()+5000,cd:null,auto:e.metrics.length===1};
   audioUnlock();
   const el=document.createElement("div"); el.className="rest"; el.id="hold"; el.setAttribute("role","timer");
   el.innerHTML=`<span class="eyebrow" id="hold-lab" style="color:var(--ball)">Colócate</span>
-   <div class="ring"><svg viewBox="0 0 240 240"><circle cx="120" cy="120" r="110" fill="none" stroke="#1a243a" stroke-width="14"/><circle id="hold-ring" cx="120" cy="120" r="110" fill="none" stroke="#d9ea4c" stroke-width="14" stroke-linecap="round" stroke-dasharray="691" stroke-dashoffset="0"/></svg><output id="hold-out">0:03</output></div>
+   <div class="ring"><svg viewBox="0 0 240 240"><circle cx="120" cy="120" r="110" fill="none" stroke="#1a243a" stroke-width="14"/><circle id="hold-ring" cx="120" cy="120" r="110" fill="none" stroke="#d9ea4c" stroke-width="14" stroke-linecap="round" stroke-dasharray="691" stroke-dashoffset="0"/></svg><output id="hold-out">0:05</output></div>
    <div style="text-align:center"><div style="font:800 28px var(--display)">${esc(e.name)}</div><div class="small muted">Serie ${st.set+1} de ${e.sets}</div></div>
    <div style="display:flex;gap:12px;width:100%;max-width:360px"><button class="ghostbtn" data-act="hold-stop">Parar</button></div>`;
   $("#layer").appendChild(el); tick();
@@ -2352,6 +2401,7 @@ function completeSet(){
   if(st.e.defaults.reps!=null)rec.tReps=st.e.defaults.reps; /* las que tocaban, aunque la última serie se quedara corta */
   st.e.metrics.forEach(m=>rec[m]=P.vals[m]);
   S.sets.push(rec); save(); vibrate(40);
+  if(P.restEnd||$("#rest")){P.restEnd=0;restBack();$("#rest")?.remove()} /* si adelantas la serie mirando el ejercicio */
   const pr=checkPR(rec); if(pr){(P.prs=P.prs||[]).push({name:st.e.name,txt:pr});prBanner(st.e.name,pr)}
   if(P.i>=P.steps.length-1){openFinish(false);return}
   const nx=P.steps[P.i+1]; let rest=st.e.rest;
@@ -2367,7 +2417,7 @@ function undoSet(){
   const mine=S.sets.filter(x=>x.sid===P.sid); if(idx<0||!mine.length)return;
   const last=mine.reduce((a,x)=>new Date(x.t)>=new Date(a.t)?x:a,mine[0]);
   S.sets.splice(S.sets.lastIndexOf(last),1); save();
-  keepDraft();P.hold=null;$("#hold")?.remove();P.restEnd=0;$("#rest")?.remove();$("#finish")?.remove();F=null;
+  keepDraft();P.hold=null;$("#hold")?.remove();P.restEnd=0;restBack();$("#rest")?.remove();$("#finish")?.remove();F=null;
   /* el paso de esa serie (por si el orden cambió) */
   let k=idx;if(!(P.steps[k]&&P.steps[k].e.id===last.ex&&P.steps[k].set===last.set)){const j=P.steps.findIndex((s,n)=>n<=idx&&s.e.id===last.ex&&s.set===last.set);if(j>=0){const [m]=P.steps.splice(j,1);P.steps.splice(idx,0,m)}}
   P.i=idx; const st=P.steps[P.i];
@@ -2437,7 +2487,17 @@ function nextBlockHint(){
   if(!nb||!nb.mat||left>nx.b.ex.length)return "";
   return `<div class="small" style="max-width:360px;text-align:center;padding:10px 14px;border-radius:12px;background:var(--surface);color:var(--text)">⏭️ Después viene <b>${esc(nb.title)}</b>. Si puedes, ve montándolo: ${esc(nb.mat)}</div>`;
 }
+/* Salir un momento del cronómetro de descanso para ver el vídeo o la ficha de lo que toca; vuelve solo cuando queda poco */
+const PEEK_BACK=10;
+function restPeek(video){
+  const r=$("#rest");if(!r||!P||!P.restEnd)return;
+  r.classList.add("peek");P.peek={auto:(P.restEnd-Date.now())/1000>PEEK_BACK+2};
+  $("#restpill")?.remove();const b=document.createElement("button");b.id="restpill";b.dataset.act="rest-back";$("#layer").appendChild(b);
+  if(video&&P.steps[P.i])openVideo(P.steps[P.i].e.id);tick();
+}
+function restBack(){if(P)P.peek=null;$("#restpill")?.remove();$("#video")?.remove();$("#rest")?.classList.remove("peek")}
 function showRest(sec){
+  restBack();$("#rest")?.remove();
   P.restTotal=sec; P.restEnd=Date.now()+sec*1000; P.cd=null;
   const nx=P.steps[P.i];
   const el=document.createElement("div"); el.className="rest"; el.id="rest"; el.setAttribute("role","timer");
@@ -2447,6 +2507,7 @@ function showRest(sec){
    ${nx.b!==P.steps[P.i-1]?.b&&nx.b.mat?`<div class="small" style="max-width:360px;text-align:center;padding:10px 14px;border-radius:12px;background:var(--surface);color:var(--text)">🧰 Prepara: ${esc(nx.b.mat)}</div>`:""}
    ${nextBlockHint()}
    ${(d=>{const x=d||P.steps[P.i-1]?.e;return x?`<div style="width:100%;max-width:360px">${exnBtn(x,d?"¿Cómo te fue? Comentar":"Comentar")}</div>`:""})(exnDone())}
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;max-width:360px"><button class="ghostbtn small" data-act="rest-video">▶️ Ver vídeo</button><button class="ghostbtn small" data-act="rest-peek">👀 Ver ejercicio</button></div>
    <div style="display:flex;gap:12px;width:100%;max-width:360px"><button class="ghostbtn" data-act="rest-add">+15"</button><button class="ghostbtn" style="background:var(--court);color:var(--ink)" data-act="rest-skip">Saltar</button></div>
    <div style="width:100%;max-width:360px">${gelBtn()}</div>
    <button class="ghostbtn small" style="max-width:360px;width:100%" data-act="undo-set">↶ Corregir la serie que acabas de apuntar</button>`;
@@ -2815,7 +2876,7 @@ function openReaction(n=4,mode=""){
   const gl=mode==="globo", DIRS=gl?[{a:"↑",t:"Volea: al frente"},{a:"↙",t:"Globo a tu izquierda"},{a:"↘",t:"Globo a tu derecha"}]:[{a:"←",t:"Izquierda"},{a:"→",t:"Derecha"},{a:"↑",t:"Al frente"},{a:"↙",t:"Atrás izquierda"},{a:"↘",t:"Atrás derecha"}];
   const el=document.createElement("div"); el.id="react"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","Modo reacción");
   el.style.cssText="position:fixed;inset:0;z-index:95;background:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center";
-  el.innerHTML=`<div class="eyebrow">Modo reacción · ${n} salidas</div><div id="r-main" aria-live="assertive" style="font:800 34px var(--display);min-height:50vh;display:flex;flex-direction:column;align-items:center;justify-content:center">Posición de espera.<br>Empieza en 3"</div><div class="small muted" id="r-count">${gl?"↑ volea al frente · ↙ ↘ globo: brazos arriba y pasitos de lado hacia atrás.":"Sal al ver la flecha, corre 2-4 m, frena y vuelve andando."}</div><button class="ghostbtn" data-act="react-close" style="max-width:260px">Cerrar</button>`;
+  el.innerHTML=`<div class="eyebrow">Modo reacción · ${n} salidas</div><div id="r-main" aria-live="assertive" style="font:800 34px var(--display);min-height:50vh;display:flex;flex-direction:column;align-items:center;justify-content:center">Posición de espera.<br>Empieza en 5"</div><div class="small muted" id="r-count">${gl?"↑ volea al frente · ↙ ↘ globo: brazos arriba y pasitos de lado hacia atrás.":"Sal al ver la flecha, corre 2-4 m, frena y vuelve andando."}</div><button class="ghostbtn" data-act="react-close" style="max-width:260px">Cerrar</button>`;
   $("#layer").appendChild(el);
   const alive=()=>document.body.contains(el), main=el.querySelector("#r-main"), cnt=el.querySelector("#r-count");
   let k=0, prev=-1;
@@ -2826,7 +2887,7 @@ function openReaction(n=4,mode=""){
     main.innerHTML=`<span style="font:700 min(55vw,260px)/1.15 system-ui,sans-serif;color:var(--ball)">${d.a}</span><span style="font-size:30px;margin-top:16px">${d.t}</span>`;
     cnt.textContent=`Salida ${k} de ${n}`; ping(); vibrate(80);
     setTimeout(()=>{if(!alive())return; main.innerHTML=gl?'<span style="font-size:26px" class="muted">Vuelve a la red<br>y ponte en posición de volea</span>':'<span style="font-size:26px" class="muted">Frena, vuelve andando<br>y ponte en posición</span>'; setTimeout(wait,6500)},1300)};
-  setTimeout(wait,3000);
+  setTimeout(wait,5000);
 }
 
 /* ============ GLUCOSA Y DEPORTE ============
@@ -3262,9 +3323,12 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.04c";
+const APP_VERSION="2026.12.05a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["⏱","Tests del bloque arriba en Progreso: toca «Hacer» y tienes los pasos, el vídeo y, en los sprints, un cronómetro. Puedes hacerlos cualquier día.","2026.12.05a"],
+ ["👀","En el descanso: «Ver vídeo» o «Ver ejercicio» de lo que toca. Cuando quedan 10 segundos vuelve solo al cronómetro.","2026.12.05a"],
+ ["5️⃣","En los ejercicios por tiempo tienes 5 segundos para colocarte (antes 3).","2026.12.05a"],
  ["🛠️","Revisión a fondo del reparto: avisos de pierna en días seguidos, botones que distinguen lo previsto de lo que pones tú, y arreglos en Semana y calendario.","2026.12.04c"],
  ["🛠️","Si pones un entreno para otro día y lo haces antes, ya no vuelve a salir.","2026.12.04b"],
  ["🔁","Recoloca tú el gimnasio: al apuntar pádel, y en «Entrenos que te faltan», toca el día (hoy, mañana, sábado o domingo) para cada sesión pendiente. La app te avisa de lo que conviene saber y tú decides.","2026.12.04a"],
@@ -3416,7 +3480,10 @@ document.addEventListener("click",e=>{
     case "undo-set":case "later":{const t0=performance.now();if(P&&P.lastTap&&t0-P.lastTap<700)break; /* un doble toque no borra dos series */
       if(t.dataset.act==="later")laterSet();else undoSet();if(P)P.lastTap=performance.now();break}
     case "beep-test":audioUnlock();setTimeout(beep,150);setTimeout(()=>{if(!(P&&P.start))audioIdle()},3000);break;
-    case "rest-skip":P.restEnd=0;$("#rest")?.remove();break;
+    case "rest-skip":P.restEnd=0;restBack();$("#rest")?.remove();break;
+    case "rest-video":restPeek(true);break;
+    case "rest-peek":restPeek(false);break;
+    case "rest-back":restBack();break;
     case "exit":openExit();break;
     case "exit-partial":$("#exit")?.remove();openFinish(true);break;
     case "exit-discard":if(S.sets.some(x=>x.sid===P.sid)&&!confirm("¿Descartar la sesión y borrar las series que ya apuntaste?"))break;S.sessions=S.sessions.filter(s=>s.id!==P.sid);S.sets=S.sets.filter(s=>s.sid!==P.sid);save();closePlayer();render();break;
@@ -3444,8 +3511,11 @@ document.addEventListener("click",e=>{
     case "react":openReaction(P&&P.steps[P.i]?.e?.defaults?.reps||4,P&&P.steps[P.i]?.e?.id==="globo-react"?"globo":"");break;
     case "gel-now":gelNow();break;
     case "react-close":$("#react")?.remove();break;
-    case "test-save":{const id=t.dataset.id,v=$("#t-"+id).value.trim().replace(",",".");if(!v||!isFinite(+v)||+v<=0){toast("Escribe un número mayor que 0");break}S.tests=S.tests||{};(S.tests[id]=S.tests[id]||[]).push({d:new Date().toISOString(),v:+v});save();toast("Test guardado");render();checkBadges();break}
-    case "video-close":$("#video")?.remove();break;
+    case "test-open":openTest(t.dataset.id);break;
+    case "test-close":testClose();break;
+    case "test-watch":testWatch();break;
+    case "test-save":{const id=t.dataset.id,v=$("#t-"+id).value.trim().replace(",",".");if(!v||!isFinite(+v)||+v<=0){toast("Escribe un número mayor que 0");break}S.tests=S.tests||{};(S.tests[id]=S.tests[id]||[]).push({d:new Date().toISOString(),v:+v});save();testClose();toast("Test guardado");render();checkBadges();break}
+    case "video-close":$("#video")?.remove();if(P&&P.peek)restBack();break;
     case "video-save":{const v=ytId($("#vid-url").value.trim());if(!v){toast("Ese enlace no parece de YouTube");break}S.videos=S.videos||{};S.videos[t.dataset.id]=v;save();$("#video")?.remove();openVideo(t.dataset.id);toast("Vídeo guardado");break}
     case "video-reset":{if(S.videos)delete S.videos[t.dataset.id];save();$("#video")?.remove();openVideo(t.dataset.id);break}
     case "toggle-compete":setDayOpt("compete",!effCompete());render();break;
