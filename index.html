@@ -264,7 +264,7 @@ const SESSION_A={id:"A",wd:1,title:"A · Pierna: primer paso, fuerza y rodilla",
   ex("a-monster","Paso lateral con goma (monster walk)","10 pasos por lado","Goma por encima de las rodillas. Las rodillas empujan hacia fuera: así se activa el glúteo medio, que sujeta tu rótula.","monster walk band glute medius",1,["reps"],{reps:10},0)]},
  globoA(),
  {id:"a0b",mat:"Espacio de 5 m y la rampa con 10 m marcados.",title:"Primer paso y rampa",note:"Superserie · 3 rondas · con las piernas frescas",ex:[
-  ex("lateral-sprint","Salida desde la posición de espera","{S} × 3 salidas de 3-5 m: al frente, lateral y en diagonal hacia atrás","Como en la red: split-step y primer paso explosivo. Cada salida al 100 % y vuelves andando. Así se gana el 80 % de los desplazamientos del pádel, que son de 1-2 m.","lateral shuffle to sprint drill",3,["reps"],{reps:3},30),
+  ex("lateral-sprint","Salida desde la posición de espera","{S} × 3 salidas de 3-5 m: una al frente, una al lado y una en diagonal hacia atrás","Cada salida es una sola arrancada, no un lateral seguido de un sprint: te colocas en posición de espera con las rodillas flexionadas, haces un pequeño salto de preparación (split-step) y arrancas con el primer paso explosivo en la dirección elegida, unos 3-5 m. Cada salida al 100 % y vuelves andando. Así se gana el 80 % de los desplazamientos del pádel, que son de 1-2 m.","lateral shuffle to sprint drill",3,["reps"],{reps:3},30),
   ex("sprint-rampa","Sprint en rampa","{S} × 1 de 10 m cuesta arriba","Marca 10 m en tu rampa (tiene más de 20). Cuerpo inclinado, empuja el suelo hacia atrás con pasos potentes. Vuelve andando despacio.","hill sprint acceleration",3,["reps"],{reps:1},45)]},
  {id:"a1",mat:"Jaula con la barra y los seguros a tu altura, y el cajón al lado antes de empezar.",title:"Fuerza + salto",note:"Contraste · 4 rondas",ex:[
   ex("sentadilla","Sentadilla trasera","{S} × 5 · RIR {R}","Con barra libre en la jaula y las barras de seguridad un poco por debajo de tu sentadilla. Baja controlado, rodillas en la línea de los pies y sube rápido. Apunta solo los discos.","back squat technique",4,["kg","reps","RIR"],{kg:40,reps:5,RIR:3},30,true),
@@ -1542,8 +1542,10 @@ function openAlarm(){
    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="title" style="font-size:26px">Me ha pasado algo</h2><button class="iconbtn" data-act="alarm-close" aria-label="Cerrar">${ICON.x}</button></div>
    <p class="small muted" style="margin:0">Para en cuanto pase. Esto no es un diagnóstico: son señales para no esperar.</p>
    ${box("var(--heart)","Llama al 112",["Dolor u opresión en el pecho, o ahogo que no es normal por el esfuerzo","Desmayo o casi desmayo","Pérdida de conocimiento o mucha confusión (también con la glucosa)"])}
-   ${box("var(--heart)","Ve a urgencias hoy",["Gemelo o Aquiles: chasquido o sensación de pedrada, dolor brusco, no puedes seguir o no puedes ponerte de puntillas con esa pierna","Lumbar: pérdida de fuerza o sensibilidad en las dos piernas, adormecimiento en genitales o ano, o cambios al orinar o ir al baño","Lumbar tras una caída o golpe fuerte","Rodilla o tobillo que se hincha rápido, se bloquea o no te aguanta de pie"])}
+   ${box("var(--heart)","Ve a urgencias hoy",["Gemelo o Aquiles: chasquido o sensación de pedrada, dolor brusco, no puedes seguir o no puedes ponerte de puntillas con esa pierna","Lumbar: pérdida de fuerza o sensibilidad en las dos piernas, adormecimiento en genitales o ano, o cambios al orinar o ir al baño","Lumbar tras una caída o golpe fuerte","Rodilla o tobillo que se hincha rápido, se bloquea o no te aguanta de pie","Muslo (isquio): pinchazo o tirón brusco al correr, con chasquido, morado o hinchazón, o si cojeas o no puedes apoyar bien (si es solo una molestia, fisio en 1-2 días)"])}
    ${box("var(--warn)","Consulta médica pronto",["Dolor con fiebre","Dolor que empeora rápido o no te deja dormir","Molestia que sigue igual más de una semana: tu fisio"])}
+   <div class="small" style="color:var(--text)"><b>Apuntar una molestia de tu última sesión</b> (mañana te pregunto cómo va):</div>
+   <div class="chips" style="flex-wrap:wrap">${PAINZ.map(z=>`<button class="chip" data-act="alarm-pain" data-z="${z.k}" style="background:var(--surface2);color:var(--text)">${z.n}</button>`).join("")}</div>
    <p class="small" style="margin:0;color:var(--text)">Si te notas raro, mírate la glucosa y sigue la pauta de tu endocrino.</p></div>`;
   $("#layer").appendChild(el);
 }
@@ -2167,6 +2169,7 @@ function resumeSession(finish){
   const recs=S.sets.filter(x=>x.sid===s.id).sort((a,b)=>new Date(a.t)-new Date(b.t)), used=new Set(), doneSt=[];
   recs.forEach(r=>{let k=P.steps.findIndex((st,j)=>!used.has(j)&&st.e.id===r.ex&&st.set===r.set&&(!r.b||st.b.id===r.b));if(k<0)k=P.steps.findIndex((st,j)=>!used.has(j)&&st.e.id===r.ex);if(k>=0){used.add(k);doneSt.push(P.steps[k])}});
   let left=P.steps.filter((_,j)=>!used.has(j));
+  if(Array.isArray(s.omit))left=left.filter(st=>!s.omit.some(o=>o[0]===st.e.id&&o[1]===st.b.id)); /* los que dejaste fuera */
   if(Array.isArray(s.order)){const pos=st=>s.order.findIndex(o=>o[0]===st.e.id&&o[1]===st.set&&o[2]===st.b.id);left=left.map((st,j)=>({st,j,p:pos(st)})).sort((a,b)=>(a.p<0?-1:a.p)-(b.p<0?-1:b.p)||a.j-b.j).map(x=>x.st)}
   P.steps=[...doneSt,...left];
   const done=doneSt.length; P.i=Math.min(done,P.steps.length-1); P.vals=prefill(P.steps[P.i]);
@@ -2414,7 +2417,7 @@ function drawPlayer(){
        ${(nx=>nx?`<div class="small muted" style="margin:0 0 8px">Después: <b style="color:var(--text)">${esc(nx.e.name)}</b>${nx.b!==st.b?` · bloque nuevo: ${esc(nx.b.title)}`:` · serie ${nx.set+1} de ${nx.e.sets}`}</div>`:`<div class="small muted" style="margin:0 0 8px">Es la última serie de la sesión.</div>`)(P.steps[P.i+1])}
        ${e.metrics.map(m=>`<div class="stepper"><span class="lab">${m==="seg"?"seg":m==="reps"?"reps":m}${m==="kg"&&e.barbell?"<small>solo discos</small>":m==="RIR"?`<small id="rir-help" style="color:var(--ball)">${rirShort(P.vals.RIR??0)}</small>`:m==="reps"?"<small>repeticiones</small>":""}</span><span></span><button data-step="${m}" data-d="-1" aria-label="Bajar ${m}">−</button><output id="v-${m}" class="num" data-act="edit-val" data-m="${m}" role="button" tabindex="0" aria-label="Escribir ${m}" style="cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.25);text-underline-offset:6px">${fmtNum(P.vals[m]??0)}</output><button data-step="${m}" data-d="1" aria-label="Subir ${m}">+</button></div>`).join("")}
      </div>
-     ${P.i>0||canLater()?`<div style="display:flex;gap:8px;margin-top:12px">${P.i>0?`<button class="ghostbtn small" style="flex:1" data-act="undo-set">↶ Corregir la anterior</button>`:""}${canLater()?`<button class="ghostbtn small" style="flex:1" data-act="later">⏭ Ocupado: luego</button>`:""}</div>`:""}
+     ${true?`<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${P.i>0?`<button class="ghostbtn small" style="flex:1" data-act="undo-set">↶ Corregir la anterior</button>`:""}${canLater()?`<button class="ghostbtn small" style="flex:1" data-act="later">⏭ Ocupado: luego</button>`:""}<button class="ghostbtn small" style="flex:1 1 100%" data-act="skip-ex">🚫 No lo hago hoy (no cuenta como hecho)</button></div>`:""}
      ${(d=>d&&d.id!==e.id&&d.sets>1?`<div style="margin-top:10px">${exnBtn(d,"Comentar el anterior")}</div>`:"")(P.i>0?exnDone():null)}
      ${gelBtn()}
    </div>
@@ -2512,6 +2515,17 @@ function laterSet(){
   P.hold=null;$("#hold")?.remove();
   P.vals=prefill(P.steps[P.i]); drawPlayer();
   toast(`${st.e.name}: lo dejo para ${sameB.length?"el final del bloque":"el final de la sesión"}`);
+}
+/* «No lo hago hoy»: quita las series que quedan de este ejercicio (dolor, falta de material…). No apunta nada: no cuenta como hecho */
+function skipEx(){
+  if(!P||!P.steps[P.i])return;
+  const st=P.steps[P.i], rest=P.steps.slice(P.i), gone=rest.filter(s=>s.e===st.e&&s.b===st.b), keep=rest.filter(s=>!(s.e===st.e&&s.b===st.b));
+  const ses=S.sessions.find(x=>x.id===P.sid);
+  if(ses){ses.omit=[...(ses.omit||[]),[st.e.id,st.b.id]];ses.order=keep.map(s=>[s.e.id,s.set,s.b.id])}
+  save();P.hold=null;$("#hold")?.remove();P.restEnd=0;restBack();$("#rest")?.remove();
+  if(!keep.length){P.steps=P.steps.slice(0,P.i);if(!S.sets.some(x=>x.sid===P.sid)){toast("No te queda nada por hacer");P.steps=[...P.steps,...gone];if(ses){ses.omit.pop();save()}return}openFinish(false);return}
+  P.steps=[...P.steps.slice(0,P.i),...keep];P.vals=prefill(P.steps[P.i]);drawPlayer();
+  toast(`${st.e.name}: lo dejo fuera, no cuenta como hecho`);
 }
 /* Comentario por ejercicio: se apunta en caliente (en el ejercicio o en el descanso), nunca es obligatorio y sale en la copia que se pega en el chat */
 const EXN_T=["No me sale","Se me da mal","Muy pesado","Muy fácil","Me molestó","No noto el músculo","Me gusta"];
@@ -2836,7 +2850,7 @@ function restoreDraft(){const d=P&&P.draft;if(!d)return;
   pzPaint();fuelPaint();
 }
 /* Molestias por zona (además de la rodilla): en pádel lo más típico es el codo, y después hombro, lumbar y gemelo */
-const PAINZ=[{k:"codo",n:"Codo",tip:"cuida el agarre fuerte y el revés; si dura más de una semana, que lo vea tu fisio."},{k:"hombro",n:"Hombro",tip:"si molesta, nada de press por encima de la cabeza ni remates fuertes; si dura más de una semana, que lo vea tu fisio."},{k:"lumbar",n:"Lumbar",tip:"baja el peso del rumano y la sentadilla, y prioriza la movilidad; si dura más de una semana, que lo vea tu fisio."},{k:"gemelo",n:"Gemelo / Aquiles",tip:"sin saltos ni sprints hasta que no moleste; si dura más de una semana, que lo vea tu fisio."}];
+const PAINZ=[{k:"codo",n:"Codo",tip:"cuida el agarre fuerte y el revés; si dura más de una semana, que lo vea tu fisio."},{k:"hombro",n:"Hombro",tip:"si molesta, nada de press por encima de la cabeza ni remates fuertes; si dura más de una semana, que lo vea tu fisio."},{k:"lumbar",n:"Lumbar",tip:"baja el peso del rumano y la sentadilla, y prioriza la movilidad; si dura más de una semana, que lo vea tu fisio."},{k:"gemelo",n:"Gemelo / Aquiles",tip:"sin saltos ni sprints hasta que no moleste; si dura más de una semana, que lo vea tu fisio."},{k:"isquio",n:"Isquio (muslo de atrás)",tip:"sin sprints, nórdico ni rumano pesado hasta que no moleste al andar ni al estirar; que lo vea tu fisio antes de volver a correr fuerte."}];
 function pzPaint(){
   document.querySelectorAll("[data-act=pz]").forEach(b=>{const on=F.pain[b.dataset.z]!=null;b.setAttribute("aria-pressed",on);b.style.background=on?"var(--warn)":"var(--surface)";b.style.color=on?"var(--ink)":"var(--muted)"});
   const box=$("#pz-box"); if(!box)return;
@@ -3397,9 +3411,12 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.05c";
+const APP_VERSION="2026.12.07a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🚫","Botón «No lo hago hoy» en cada ejercicio: lo dejas fuera, no se apunta como hecho y no cuenta para subir cargas.","2026.12.07a"],
+ ["🩹","Nueva zona de molestia «Isquio (muslo de atrás)» y, en «Me ha pasado algo», puedes apuntar una molestia de tu última sesión para que mañana te pregunte cómo va.","2026.12.07a"],
+ ["🏃","La salida desde la posición de espera ahora está mejor explicada: una sola arrancada por dirección, no un lateral seguido de sprint.","2026.12.07a"],
  ["⏱","Sesión intermedia (según el día, 45-70'; la A es la más larga): mismos pesos, los principales en 3 series o más si la normal las tiene y la prevención se queda. El botón te dice cuánto dura. La normal y la corta siguen igual.","2026.12.05c"],
  ["🦶","Desde el 7 de diciembre, fuerza de gemelo en la A y de sóleo en la D. Empieza con poco peso.","2026.12.05c"],
  ["🆘","Botón «Me ha pasado algo» con señales de alarma, y al día siguiente de una molestia: ¿mejor, igual o peor?","2026.12.05c"],
@@ -3558,6 +3575,7 @@ document.addEventListener("click",e=>{
     case "hold-stop":P.hold=null;$("#hold")?.remove();break;
     case "undo-set":case "later":{const t0=performance.now();if(P&&P.lastTap&&t0-P.lastTap<700)break; /* un doble toque no borra dos series */
       if(t.dataset.act==="later")laterSet();else undoSet();if(P)P.lastTap=performance.now();break}
+    case "skip-ex":{if(confirm("¿Dejas este ejercicio fuera hoy? No se apunta como hecho y no cuenta para subir cargas."))skipEx();break}
     case "beep-test":audioUnlock();setTimeout(beep,150);setTimeout(()=>{if(!(P&&P.start))audioIdle()},3000);break;
     case "rest-skip":P.restEnd=0;restBack();$("#rest")?.remove();break;
     case "rest-video":restPeek(true);break;
@@ -3711,6 +3729,7 @@ document.addEventListener("click",e=>{
     case "day-unswap":setDayOpt("force",false);setDayOpt("autoSwap",false);setDayOpt("swap",null);$("#dayview")?.remove();tab="hoy";render();window.scrollTo(0,0);break;
     case "toggle-short":{const v=!effShort();setDayOpt("short",v);if(v)setDayOpt("mid",false);render();break}
     case "alarm":openAlarm();break;
+    case "alarm-pain":{const z=PAINZ.find(x=>x.k===t.dataset.z),s=S.sessions.filter(x=>x.status!=="en curso").sort((a,b)=>new Date(b.start)-new Date(a.start))[0];if(!z||!s||Date.now()-new Date(s.start)>3*864e5){toast("No hay una sesión reciente donde apuntarlo");break}const v=parseInt(prompt(`${z.n}: de 0 a 10, ¿cuánto molestó en tu última sesión (${s.title.split(" · ")[0]})?`,"5"),10);if(isNaN(v)||v<0||v>10)break;s.pain=s.pain||{};s.pain[z.k]=v;save();toast(`${z.n}: ${v}/10 apuntado. ${v>=4?z.tip:""}`);break}
     case "alarm-close":$("#alarm")?.remove();break;
     case "painfu":{S.painFu=S.painFu||{};S.painFu[t.dataset.k]={r:t.dataset.r,d:localKey(new Date())};save();render();toast(t.dataset.r==="mejor"?"Bien. Anotado":t.dataset.r==="igual"?"Anotado. Si sigue una semana, a tu fisio":"Anotado. Hoy, sin cargar esa zona");break}
     case "toggle-mid":{const v=!effMid();setDayOpt("mid",v);setDayOpt("short",v?false:undefined);render();break}
