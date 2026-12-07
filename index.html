@@ -1620,6 +1620,7 @@ function renderHoy(){
        ${(d.id==="D"||d.id==="D-act")?`<button class="chip" data-act="toggle-compete" style="${effCompete()?"background:var(--warn);color:var(--ink)":"background:var(--surface2);color:var(--muted)"}">${effCompete()?"✓ ":""}Compito mañana</button>`:""}
        ${(mi=>mi?`<button class="chip" data-act="toggle-mid" style="${effMid()?"background:var(--court);color:var(--ink)":"background:var(--surface2);color:var(--muted)"}">${effMid()?"✓ ":""}Intermedia (≈${mi.m}')</button>`:"")(midInfo())}
        <button class="chip" data-act="toggle-short" style="${effShort()?"background:var(--court);color:var(--ink)":"background:var(--surface2);color:var(--muted)"}">${effShort()?"✓ ":""}Versión corta (poco tiempo o día malo)</button>
+       <button class="chip" data-act="vers" style="background:var(--surface);color:var(--ball)">❓ ¿Qué cambia en cada una?</button>
      </div>`:""}
      ${d.warn?`<div style="background:color-mix(in srgb,var(--ball) 10%,transparent);color:var(--ball);border-radius:14px;padding:12px;font-size:13px;font-weight:500">${ICON.drop} ${esc(d.warn)}</div>`:""}
      ${done?`<div style="color:var(--ok);font-weight:600">✓ Sesión guardada · RPE ${done.rpe} · carga ${done.rpe*done.minutes} UA</div>`:`${md&&matchDone("cal")?`<div style="color:var(--ok);font-weight:600">✓ Calentamiento hecho</div>`:""}<button class="ballbtn" data-act="start">${md?(nextMatchPart()==="post"?"Recuperación (al acabar de jugar)":"Empezar calentamiento"):d.kinds.includes("compite")||d.id==="sab"||d.id==="dom"?"Empezar calentamiento":"Empezar sesión"}</button>`}
@@ -2312,6 +2313,7 @@ function readinessBlock(){
    ${msg?`<div class="small" style="color:var(--text);font-weight:600">${msg}</div>`:""}
    ${legsDay?`<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:10px">${jumpStatusHtml()}<button class="ghostbtn small" data-act="jump-open">📏 ${js.today?"Añadir otro salto":"Medir el salto (30 s, opcional)"}</button></div>`:""}
    ${(r&&r.lvl!=="verde"||jTired||pc)&&!short&&!P.day.part?`<button class="ghostbtn small" data-act="pre-short">Cambiar a la versión corta</button>`:""}
+   ${GYM_IDS.includes(P.day.id)&&!P.day.part&&!P.day.extra?`<button class="ghostbtn small" data-act="vers">❓ ¿Qué cambia en la versión corta o intermedia?</button>`:""}
    ${!short&&!P.day.mid&&!P.day.part&&!P.day.extra?(mi=>mi?`<button class="ghostbtn small" data-act="pre-mid">⏱ Voy justo de tiempo: sesión intermedia (≈${mi.m}' en vez de ${mi.n}')</button>`:"")(midInfo()):""}
    ${P.day.mid?`<div class="small" style="color:var(--ok);font-weight:600">✓ Sesión intermedia: mismos pesos, menos series y, a veces, sin algún bloque accesorio</div>`:""}
    ${needFin(P.day)?(P.day.fin?`<div class="small" style="color:var(--ok);font-weight:600">✓ Añadidos 6' de bici al final</div><button class="ghostbtn small" data-act="pre-fin">Quitar la bici</button>`:`<button class="ghostbtn small" data-act="pre-fin">🚴 Marcaste «cansancio al final» a menudo: añadir 6' de bici (opcional)</button>`):""}
@@ -2515,6 +2517,30 @@ function laterSet(){
   P.hold=null;$("#hold")?.remove();
   P.vals=prefill(P.steps[P.i]); drawPlayer();
   toast(`${st.e.name}: lo dejo para ${sameB.length?"el final del bloque":"el final de la sesión"}`);
+}
+/* ¿Qué cambia en cada versión? Comparación real de la sesión de hoy: minutos, series, ejercicios y lo que se quita */
+function versionStats(){
+  const base=todayBase();if(!GYM_IDS.includes(base.id))return null;
+  const o={...dayOpts(),compete:effCompete()};
+  const mk=(sh,md)=>{const d=materialize(base,new Date(),{...o,short:sh,mid:md});const ex=d.blocks.flatMap(b=>b.ex);return {d,min:estimateMinutes(d),series:ex.reduce((a,e)=>a+e.sets,0),n:ex.length,names:ex.map(e=>e.name),ids:new Set(ex.map(e=>e.id)),sets:Object.fromEntries(ex.map(e=>[e.id,e.sets]))}};
+  const F=mk(false,false),M=mk(false,true),S0=mk(true,false);
+  const lost=v=>F.d.blocks.flatMap(b=>b.ex).filter(e=>!v.ids.has(e.id)&&!/Calentamiento|Movilidad|bici/i.test(e.name)).map(e=>e.name);
+  const less=v=>F.d.blocks.flatMap(b=>b.ex).filter(e=>v.ids.has(e.id)&&v.sets[e.id]<F.sets[e.id]).length;
+  return {F,M,S0,lostM:lost(M),lostS:lost(S0),lessM:less(M),lessS:less(S0),title:base.title};
+}
+function openVersions(){
+  $("#vers")?.remove();const v=versionStats();if(!v)return;
+  const lst=a=>a.length?`<div class="small muted" style="margin-top:4px">Se quita: ${a.slice(0,8).map(esc).join(", ")}${a.length>8?` y ${a.length-8} más`:""}.</div>`:"";
+  const box=(t,c,min,ser,n,txt,extra)=>`<div style="border:1px solid ${c};border-radius:14px;padding:12px"><div style="font-weight:700;color:${c}">${t}</div><div class="small" style="color:var(--text);margin:4px 0">≈${min} min · ${ser} series · ${n} ejercicios</div><div class="small" style="color:var(--text)">${txt}</div>${extra||""}</div>`;
+  const el=document.createElement("div");el.className="sheet";el.id="vers";
+  el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Qué cambia en cada versión">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="title" style="font-size:24px">Qué cambia en cada versión</h2><button class="iconbtn" data-act="vers-close" aria-label="Cerrar">${ICON.x}</button></div>
+   <p class="small muted" style="margin:0">Para la sesión de hoy: ${esc(v.title)}. Los pesos no cambian: cambia cuánto haces.</p>
+   ${box("Completa","var(--ok)",v.F.min,v.F.series,v.F.n,"Todo lo previsto: calentamiento, bloques principales, accesorios y trabajo de prevención. Es la que mejor sigue el plan.")}
+   ${box("Intermedia","var(--court)",v.M.min,v.M.series,v.M.n,`Mismos pesos y los ejercicios principales casi intactos. Recorta series${v.lessM?` (${v.lessM} ejercicios con menos series)`:""}, sobre todo de los accesorios${v.lostM.length?" y quita los menos importantes":", sin quitar ningún ejercicio"}. La prevención de lesiones se mantiene.`,lst(v.lostM))}
+   ${box("Corta","var(--warn)",v.S0.min,v.S0.series,v.S0.n,"Calentamiento y los dos primeros bloques de fuerza, con 2 series como máximo. Se quita todo lo que viene después: el resto de bloques (los accesorios, la prevención, el trabajo de velocidad o de saltos que haya al final), el gemelo y el final de bici. Sirve si vas con poco tiempo o tienes un mal día.",lst(v.lostS))}
+   <p class="small muted" style="margin:0">La app recomienda, pero tú decides según tu fuerza y tus ganas.</p></div>`;
+  $("#layer").appendChild(el);
 }
 /* «No lo hago hoy»: quita las series que quedan de este ejercicio (dolor, falta de material…). No apunta nada: no cuenta como hecho */
 function skipEx(){
@@ -3411,9 +3437,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.07a";
+const APP_VERSION="2026.12.07b";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["❓","«¿Qué cambia en cada una?»: en Hoy y antes de empezar, te enseña lo que supone la completa, la intermedia y la corta en tu sesión de hoy: minutos, series, ejercicios y lo que se quita.","2026.12.07b"],
  ["🚫","Botón «No lo hago hoy» en cada ejercicio: lo dejas fuera, no se apunta como hecho y no cuenta para subir cargas.","2026.12.07a"],
  ["🩹","Nueva zona de molestia «Isquio (muslo de atrás)» y, en «Me ha pasado algo», puedes apuntar una molestia de tu última sesión para que mañana te pregunte cómo va.","2026.12.07a"],
  ["🏃","La salida desde la posición de espera ahora está mejor explicada: una sola arrancada por dirección, no un lateral seguido de sprint.","2026.12.07a"],
@@ -3729,6 +3756,8 @@ document.addEventListener("click",e=>{
     case "day-unswap":setDayOpt("force",false);setDayOpt("autoSwap",false);setDayOpt("swap",null);$("#dayview")?.remove();tab="hoy";render();window.scrollTo(0,0);break;
     case "toggle-short":{const v=!effShort();setDayOpt("short",v);if(v)setDayOpt("mid",false);render();break}
     case "alarm":openAlarm();break;
+    case "vers":openVersions();break;
+    case "vers-close":$("#vers")?.remove();break;
     case "alarm-pain":{const z=PAINZ.find(x=>x.k===t.dataset.z),s=S.sessions.filter(x=>x.status!=="en curso").sort((a,b)=>new Date(b.start)-new Date(a.start))[0];if(!z||!s||Date.now()-new Date(s.start)>3*864e5){toast("No hay una sesión reciente donde apuntarlo");break}const v=parseInt(prompt(`${z.n}: de 0 a 10, ¿cuánto molestó en tu última sesión (${s.title.split(" · ")[0]})?`,"5"),10);if(isNaN(v)||v<0||v>10)break;s.pain=s.pain||{};s.pain[z.k]=v;save();toast(`${z.n}: ${v}/10 apuntado. ${v>=4?z.tip:""}`);break}
     case "alarm-close":$("#alarm")?.remove();break;
     case "painfu":{S.painFu=S.painFu||{};S.painFu[t.dataset.k]={r:t.dataset.r,d:localKey(new Date())};save();render();toast(t.dataset.r==="mejor"?"Bien. Anotado":t.dataset.r==="igual"?"Anotado. Si sigue una semana, a tu fisio":"Anotado. Hoy, sin cargar esa zona");break}
