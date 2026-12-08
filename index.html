@@ -198,6 +198,76 @@ nav.tabs button[aria-selected="true"]{color:var(--ball)}
 .sheet .panel,.scroll,.summary,.report{overscroll-behavior:contain}
 .field input[type=date],.field input[type=time]{font-size:17px!important;font-weight:600!important;min-width:0;width:100%}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ===== Rediseño «Pista de noche 2» (2026.12.09): más profundidad, menos ruido ===== */
+:root{--surface:#101828;--surface2:#1b2740;--line:rgba(255,255,255,.08)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(95% 42% at 50% -10%,rgba(63,125,244,.22),transparent 70%),radial-gradient(60% 30% at 100% 100%,rgba(217,234,76,.05),transparent 70%)}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,0) 55%),var(--surface);box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 18px 36px -26px rgba(0,0,0,.9)}
+.card.hero{position:relative;overflow:hidden;border-color:rgba(63,125,244,.38);background:linear-gradient(155deg,rgba(63,125,244,.26),rgba(63,125,244,.05) 46%,transparent 70%),var(--surface)}
+.card.hero::after{content:"";position:absolute;right:-34px;top:-22px;width:190px;height:250px;pointer-events:none;opacity:.10;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 200' fill='none' stroke='%23fff' stroke-width='2'%3E%3Crect x='4' y='4' width='92' height='192' rx='2'/%3E%3Cpath d='M4 100h92M4 34h92M4 166h92M50 34v132'/%3E%3C/svg%3E");transform:rotate(14deg)}
+.card.hero>*{position:relative;z-index:1}
+.ballbtn{background:linear-gradient(180deg,#e9f76a,#cfe03f);box-shadow:0 14px 30px -14px rgba(217,234,76,.7),0 1px 0 rgba(255,255,255,.55) inset}
+.ballbtn small{display:block;font:600 12px/1.2 var(--body);letter-spacing:0;text-transform:none;opacity:.72;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ghostbtn{border:1px solid var(--line)}
+.iconbtn{border:1px solid var(--line)}
+.chip{line-height:1.25}
+.big{font-size:50px}
+.atr div{border:1px solid var(--line)}
+.atr .on{background:linear-gradient(160deg,#5b93ff,#3f7df4);border-color:transparent;box-shadow:0 12px 26px -14px rgba(63,125,244,.9)}
+.field{border:1px solid var(--line)}
+.field:focus-within{border-color:rgba(217,234,76,.55)}
+.sheet{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sheet .panel{box-shadow:0 -20px 60px -20px rgba(0,0,0,.9);border-top:1px solid var(--line)}
+.sheet .panel::before{content:"";flex:none;align-self:center;width:38px;height:4px;border-radius:4px;background:rgba(255,255,255,.18);margin:-10px 0 -4px}
+.toast{background:rgba(27,39,64,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 12px 30px -10px rgba(0,0,0,.8)}
+/* Pestañas flotantes */
+nav.tabs{background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0 max(14px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));pointer-events:none}
+nav.tabs .in{pointer-events:auto;background:rgba(16,24,40,.84);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);border:1px solid var(--line);border-radius:26px;padding:6px;gap:4px;box-shadow:0 18px 40px -12px rgba(0,0,0,.9)}
+nav.tabs button{border-radius:20px;padding:8px 0 7px;transition:background .2s,color .2s}
+nav.tabs button[aria-selected="true"]{background:rgba(217,234,76,.12)}
+#view.enter>.stack{animation:viewIn .28s ease}
+@keyframes viewIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* Sesión */
+.overlay.player{background:radial-gradient(110% 38% at 50% -6%,rgba(63,125,244,.20),transparent 70%),var(--ink)}
+.overlay.player .topbar{gap:10px}
+.pl-head{flex:1;min-width:0;text-align:center;display:flex;flex-direction:column;line-height:1.2}
+.pl-head b{font:800 16px var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--court);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-head span{font-size:11px;color:var(--muted);font-weight:600}
+.pl-time{min-width:58px;height:40px;padding:0 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:14px}
+.pl-prog{display:flex;gap:4px;margin-top:12px}
+.pl-prog i{height:6px;border-radius:6px;background:var(--surface2);overflow:hidden;min-width:8px}
+.pl-prog i b{display:block;height:100%;border-radius:6px;background:var(--court);transition:width .35s ease}
+.pl-prog i.now b{background:linear-gradient(90deg,var(--court),var(--ball))}
+.overlay.player .scroll{padding-top:14px}
+.circ{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:6px -4px 0;padding:0 4px}
+.circ::-webkit-scrollbar{display:none}
+.circ span{flex:none;font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;background:var(--surface);color:var(--muted);white-space:nowrap;border:1px solid var(--line)}
+.circ span.on{background:color-mix(in srgb,var(--court) 24%,transparent);color:var(--text);border-color:var(--court)}
+.circ span.dn{opacity:.5;text-decoration:line-through}
+.presc{font-weight:600;font-size:17px;color:var(--ball)}
+.cue{margin:8px 0 0;padding:1px 0 1px 12px;border-left:3px solid var(--court);color:var(--muted);font-size:13.5px}
+.setcard{margin-top:16px;padding:16px 16px 8px;border-radius:24px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0) 50%),var(--surface);border:1px solid var(--line);box-shadow:0 22px 40px -28px rgba(0,0,0,.95)}
+.setdots{display:flex;gap:5px;margin-top:7px}
+.setdots i{width:22px;height:5px;border-radius:5px;background:var(--surface2)}
+.setdots i.d{background:var(--court)}
+.setdots i.n{background:var(--ball)}
+.setcard .stepper{grid-template-columns:auto 1fr 54px minmax(84px,auto) 54px;padding:9px 0;border-top:1px solid var(--line)}
+.setcard .stepper button{width:54px;height:54px;border-radius:50%;background:var(--surface2);border:1px solid var(--line);font-size:26px;transition:transform .1s}
+.setcard .stepper button:active{transform:scale(.92);background:#2a3a5c}
+.setcard .stepper output{font-size:44px;letter-spacing:-.02em}
+.dock{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line);margin-top:2px}
+.tools{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.tools button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 7px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:10.5px;font-weight:600;color:var(--muted);white-space:nowrap;min-width:0}
+.tools button:active{background:var(--surface2)}
+.tools button svg{width:20px;height:20px;color:var(--text)}
+.tools button.on,.tools button.on svg{color:var(--ok)}
+.tools button.gel svg{color:var(--heart)}
+.vid svg{width:14px;height:14px}
+/* Descanso */
+.rest{background:radial-gradient(80% 45% at 50% 28%,rgba(63,125,244,.20),transparent 70%),rgba(8,14,26,.98)}
+.rest .ring{filter:drop-shadow(0 0 26px rgba(63,125,244,.35))}
+.nextup{width:100%;max-width:360px;text-align:center;padding:14px 16px;border-radius:20px;background:var(--surface);border:1px solid var(--line)}
+@media print{body::before{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -1674,7 +1744,7 @@ function renderHoy(){
    ${calStaleCard()}
    ${postCompCard()}
    ${rescheduleCard()}
-   <section class="card" style="padding:20px;display:flex;flex-direction:column;gap:14px">
+   <section class="card hero" style="padding:20px;display:flex;flex-direction:column;gap:14px">
      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${d.kinds.map(k=>chip(k)).join("")}<span style="margin-left:auto" class="num small muted">${d.rpe?(d.rpe[0]===d.rpe[1]?"RPE "+d.rpe[0]:`RPE ${d.rpe[0]}–${d.rpe[1]}`):""}</span></div>
      <h2 class="title">${esc(d.title)}</h2>
      <p class="muted" style="margin:0">${esc(d.sub)}</p>
@@ -2467,34 +2537,46 @@ function tone(at,f,dur,vol=1){const o=actx.createOscillator(),g=actx.createGain(
 function beep(){try{if(!actx)return;if(actx.state!=="running")actx.resume();const t0=actx.currentTime+0.02;[0,0.32,0.64,1.2,1.52,1.84].forEach((t,i)=>tone(t0+t,i%3===2?2600:2000,0.24))}catch(e){}}
 function beepGo(){try{if(!actx)return;if(actx.state!=="running")actx.resume();tone(actx.currentTime+0.02,2600,0.45)}catch(e){}}
 function beepShort(){try{if(!actx)return;if(actx.state!=="running")actx.resume();tone(actx.currentTime+0.02,1600,0.12,0.8)}catch(e){}}
+/* Progreso por bloques: un tramo por bloque, que se va llenando */
+function blockProg(){const bl=[];P.steps.forEach((s,k)=>{let o=bl.at(-1);if(!o||o.b!==s.b){o={b:s.b,n:0,done:0,now:false};bl.push(o)}o.n++;if(k<P.i)o.done++;if(k===P.i)o.now=true});return bl}
+const TOOL={video:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>',note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>',undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12h-1" transform="translate(0 -5)"/></svg>',later:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l8 7-8 7z"/><path d="M19 5v14"/></svg>',skip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>',gel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3s6.5 7.2 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10.2 12 3 12 3z"/></svg>',bolt:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>'};
 function drawPlayer(){
-  const st=P.steps[P.i], e=st.e, old=$("#layer .overlay");
-  $("#layer").innerHTML=`<div class="overlay${old?" still":""}" role="dialog" aria-modal="true" aria-label="Sesión en curso"><div class="inner">
-   <div class="topbar"><button class="iconbtn" data-act="exit" aria-label="Terminar sesión">${ICON.x}</button><span class="num muted" id="elapsed" style="font-weight:600">0:00</span><span class="num muted" style="width:56px;text-align:right;font-weight:600">${P.i+1}/${P.steps.length}</span></div>
-   <div class="prog" aria-hidden="true">${P.steps.map((_,k)=>`<i class="${k<P.i?"done":k===P.i?"now":""}"></i>`).join("")}</div>
+  const st=P.steps[P.i], e=st.e, old=$("#layer .overlay"), bl=blockProg(), bi=bl.findIndex(o=>o.now), nx=P.steps[P.i+1];
+  const react=e.react||e.id==="reactiva"||e.id==="globo-react"||e.id==="cod-react", prev=P.i>0?exnDone():null, last=lastTxt(e.id,P.sid), ngel=sesGels().length;
+  $("#layer").innerHTML=`<div class="overlay player${old?" still":""}" role="dialog" aria-modal="true" aria-label="Sesión en curso"><div class="inner">
+   <div class="topbar"><button class="iconbtn" data-act="exit" aria-label="Terminar sesión">${ICON.x}</button>
+     <div class="pl-head"><b>${esc(st.b.title)}</b><span>Bloque ${bi+1} de ${bl.length} · serie ${P.i+1} de ${P.steps.length}</span></div>
+     <span class="pl-time num" id="elapsed">0:00</span></div>
+   <div class="pl-prog" aria-hidden="true">${bl.map(o=>`<i class="${o.now?"now":""}" style="flex:${o.n}"><b style="width:${Math.round(100*(o.done+(o.now?0.5:0))/o.n)}%"></b></i>`).join("")}</div>
    <div class="scroll">
-     <div style="display:flex;justify-content:space-between;gap:10px"><span class="eyebrow" style="color:var(--court)">${esc(st.b.title)}</span><span class="small muted">${esc(noteOf(st.b))}</span></div>
-     <div style="margin-top:8px">${kindHtml(st.b)}</div>
-     ${st.b.ex.length>1?`<div class="small muted" style="margin:-2px 0 4px">${st.b.ex.map((x,k)=>x.id===e.id?`<b style="color:var(--text)">▶ ${k+1}. ${esc(x.name)}</b>`:`${k+1}. ${esc(x.name)}`).join(" → ")}</div>`:""}
-     ${st.b.mat&&st.set===0&&st.b.ex[0]===e?`<div class="small" style="margin:8px 0 2px;padding:8px 12px;border-radius:10px;background:var(--surface2)">🧰 ${esc(st.b.mat)}</div>`:""}
-     <h2 class="exname">${esc(e.name)}</h2>
-     <div style="font-weight:500;opacity:.88">${esc(e.presc)}</div>
-     <p class="small muted" style="margin:6px 0 14px">${esc(e.cue)}</p>
-     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="vid" data-video="${e.id}">${ICON.play} Ver vídeo</button><button class="vid" data-act="exn" data-short="1" data-ex="${e.id}" style="background:var(--surface2);color:var(--text)">${exnOf(e.id)?"💬 Apuntado ✓":"💬 Comentar"}</button>${e.react||e.id==="reactiva"||e.id==="globo-react"||e.id==="cod-react"?`<button class="vid" data-act="react" style="background:var(--ball);color:var(--ballInk)">⚡ Modo reacción</button>`:""}${lastTxt(e.id,P.sid)?`<span class="small muted">Última vez: ${esc(lastTxt(e.id,P.sid))}</span>`:""}</div>
-     ${(l=>l?`<div class="small" style="margin-top:10px;padding:8px 12px;border-radius:10px;background:var(--surface2)">💬 Apuntaste el ${l.d.toLocaleDateString("es-ES",{day:"numeric",month:"short"})}: «${esc(l.txt)}»</div>`:"")(exnLast(e.id))}
-     <div class="card" style="margin-top:18px;padding:18px">
-       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span style="font:800 22px var(--display)">Serie ${st.set+1} de ${e.sets}</span>${e.rest?`<span class="small muted">⏱ ${restText(e.rest)}</span>`:""}</div>
+     <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">${kindHtml(st.b)}<span class="small muted" style="text-align:right">${esc(noteOf(st.b))}</span></div>
+     ${st.b.ex.length>1?`<div class="circ">${st.b.ex.map((x,k)=>{const left=P.steps.slice(P.i).some(s=>s.e===x&&s.b===st.b);return `<span class="${x.id===e.id?"on":left?"":"dn"}">${k+1}. ${esc(x.name)}</span>`}).join("")}</div>`:""}
+     ${st.b.mat&&st.set===0&&st.b.ex[0]===e?`<div class="small" style="margin:10px 0 0;padding:8px 12px;border-radius:12px;background:var(--surface2)">🧰 ${esc(st.b.mat)}</div>`:""}
+     <h2 class="exname" style="margin-top:14px">${esc(e.name)}</h2>
+     <div class="presc">${esc(e.presc)}</div>
+     <p class="cue">${esc(e.cue)}</p>
+     ${last||react?`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px">${react?`<button class="vid" data-act="react">${TOOL.bolt} Modo reacción</button>`:""}${last?`<span class="chip" style="background:var(--surface);color:var(--muted);white-space:normal;border-radius:14px">Última vez: <b style="color:var(--text);margin-left:4px">${esc(last)}</b></span>`:""}</div>`:""}
+     ${(l=>l?`<div class="small" style="margin-top:10px;padding:8px 12px;border-radius:12px;background:var(--surface2)">💬 Apuntaste el ${l.d.toLocaleDateString("es-ES",{day:"numeric",month:"short"})}: «${esc(l.txt)}»</div>`:"")(exnLast(e.id))}
+     <div class="setcard">
+       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px"><div><div style="font:800 22px/1.1 var(--display)">Serie ${st.set+1} de ${e.sets}</div>${e.sets>1&&e.sets<=8?`<div class="setdots" aria-hidden="true">${Array.from({length:e.sets},(_,k)=>`<i class="${k<st.set?"d":k===st.set?"n":""}"></i>`).join("")}</div>`:""}</div>${e.rest?`<span class="chip" style="background:var(--surface2);color:var(--muted)">⏱ ${restText(e.rest)}</span>`:""}</div>
        ${P.hint&&(st.set===0||P.hint.live)?`<div class="small" style="margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:${P.hint.t==="up"?"color-mix(in srgb,var(--ok) 14%,transparent)":P.hint.t==="down"?"color-mix(in srgb,var(--warn) 14%,transparent)":"var(--surface2)"};color:${P.hint.t==="up"?"var(--ok)":P.hint.t==="down"?"var(--warn)":"var(--muted)"}">${P.hint.t==="up"?"▲ ":P.hint.t==="down"?"▼ ":"= "}${esc(P.hint.txt)}</div>`:""}
        ${e.metrics.includes("RIR")?`<div class="small muted" style="margin:-2px 0 6px">Al acabar, pon el RIR real: cuántas repeticiones te quedaban. <button data-act="help-rir" style="color:var(--ball);font-weight:700;text-decoration:underline">¿Qué es el RIR?</button></div>`:""}
-       ${(nx=>nx?`<div class="small muted" style="margin:0 0 8px">Después: <b style="color:var(--text)">${esc(nx.e.name)}</b>${nx.b!==st.b?` · bloque nuevo: ${esc(nx.b.title)}`:` · serie ${nx.set+1} de ${nx.e.sets}`}</div>`:`<div class="small muted" style="margin:0 0 8px">Es la última serie de la sesión.</div>`)(P.steps[P.i+1])}
        ${e.metrics.map(m=>`<div class="stepper"><span class="lab">${m==="seg"?"seg":m==="reps"?"reps":m}${m==="kg"&&e.barbell?"<small>solo discos</small>":m==="RIR"?`<small id="rir-help" style="color:var(--ball)">${rirShort(P.vals.RIR??0)}</small>`:m==="reps"?"<small>repeticiones</small>":""}</span><span></span><button data-step="${m}" data-d="-1" aria-label="Bajar ${m}">−</button><output id="v-${m}" class="num" data-act="edit-val" data-m="${m}" role="button" tabindex="0" aria-label="Escribir ${m}" style="cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.25);text-underline-offset:6px">${fmtNum(P.vals[m]??0)}</output><button data-step="${m}" data-d="1" aria-label="Subir ${m}">+</button></div>`).join("")}
      </div>
-     ${true?`<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${P.i>0?`<button class="ghostbtn small" style="flex:1" data-act="undo-set">↶ Corregir la anterior</button>`:""}${canLater()?`<button class="ghostbtn small" style="flex:1" data-act="later">⏭ Ocupado: luego</button>`:""}<button class="ghostbtn small" style="flex:1 1 100%" data-act="skip-ex">🚫 No lo hago hoy (no cuenta como hecho)</button></div>`:""}
-     ${(d=>d&&d.id!==e.id&&d.sets>1?`<div style="margin-top:10px">${exnBtn(d,"Comentar el anterior")}</div>`:"")(P.i>0?exnDone():null)}
-     ${gelBtn()}
+     ${prev&&prev.id!==e.id&&prev.sets>1?`<div style="margin-top:10px">${exnBtn(prev,"Comentar el anterior")}</div>`:""}
    </div>
-   ${e.metrics.includes("seg")?`<button class="ghostbtn" data-act="hold" style="margin-bottom:8px;border:1px solid var(--ball);color:var(--ball);font-weight:700">⏱ Cronómetro · <span id="hold-sec">${mmss(+P.vals.seg||e.defaults.seg)}</span>${perSide(e)?" por lado":""}</button>`:""}
-   <button class="ballbtn" data-act="done">${P.i===P.steps.length-1?"Última serie hecha":"Serie hecha"}</button>
+   <div class="dock">
+     <div class="tools">
+       <button data-video="${e.id}" aria-label="Ver el vídeo del ejercicio">${TOOL.video}Vídeo</button>
+       <button data-act="exn" data-short="1" data-ex="${e.id}" class="${exnOf(e.id)?"on":""}" aria-label="Comentar este ejercicio">${TOOL.note}Nota</button>
+       ${P.i>0?`<button data-act="undo-set" aria-label="Corregir la serie anterior">${TOOL.undo}Corregir</button>`:""}
+       ${canLater()?`<button data-act="later" aria-label="Máquina ocupada: dejarlo para luego">${TOOL.later}Luego</button>`:""}
+       <button data-act="skip-ex" aria-label="No lo hago hoy: no cuenta como hecho">${TOOL.skip}Hoy no</button>
+       <button data-act="gel-now" data-tool="1" class="gel" aria-label="Apuntar que tomé gel">${TOOL.gel}<span>Gel${ngel?` (${ngel})`:""}</span></button>
+     </div>
+     ${e.metrics.includes("seg")?`<button class="ghostbtn" data-act="hold" style="border:1px solid var(--ball);color:var(--ball);font-weight:700">⏱ Cronómetro · <span id="hold-sec">${mmss(+P.vals.seg||e.defaults.seg)}</span>${perSide(e)?" por lado":""}</button>`:""}
+     <button class="ballbtn" data-act="done">${P.i===P.steps.length-1?"Última serie hecha":"Serie hecha"}<small>${nx?`Después: ${esc(nx.e.name)}${nx.b!==st.b?" · bloque nuevo":nx.e===e?` · serie ${nx.set+1} de ${nx.e.sets}`:""}`:"Es la última de la sesión"}</small></button>
+   </div>
   </div></div>`;
   tick();
 }
@@ -2653,7 +2735,7 @@ function exnStore(){
 function exnClose(){
   exnStore();const id=$("#exn")?.dataset.ex;$("#exn")?.remove();if(!P)return;
   P.lastTap=performance.now();
-  document.querySelectorAll(`[data-act=exn][data-ex="${id}"]`).forEach(b=>{if(b.dataset.short){b.textContent=exnOf(id)?"💬 Apuntado ✓":"💬 Comentar";return}const nm=b.textContent.slice(b.textContent.indexOf(": ")+2);b.textContent=`💬 ${exnOf(id)?"Apuntado":"Comentar"}: ${nm}`});
+  document.querySelectorAll(`[data-act=exn][data-ex="${id}"]`).forEach(b=>{if(b.dataset.short){b.classList.toggle("on",!!exnOf(id));return}const nm=b.textContent.slice(b.textContent.indexOf(": ")+2);b.textContent=`💬 ${exnOf(id)?"Apuntado":"Comentar"}: ${nm}`});
 }
 document.addEventListener("input",e=>{if(e.target.id==="exn-t")exnStore()});
 /* «Tomé gel» en plena sesión: un toque apunta la hora y lo que estabas haciendo. Al cerrar, ya sale marcado */
@@ -2661,7 +2743,7 @@ const sesGels=()=>{const s=P&&S.sessions.find(x=>x.id===P.sid);return (s&&s.gels
 function gelBtn(){const n=sesGels().length;return `<button class="ghostbtn small" style="width:100%;margin-top:10px;border:1px solid var(--heart);color:var(--heart)" data-act="gel-now">🍬 Tomé gel${n?` (${n})`:""}</button>`}
 function gelNow(){const s=P&&S.sessions.find(x=>x.id===P.sid);if(!s)return;const lg=s.gels&&s.gels.at(-1);if(lg&&Date.now()-new Date(lg.t)<5000)return; /* doble toque: un solo gel */const st=P.steps[P.i]||{};
   (s.gels=s.gels||[]).push({t:new Date().toISOString(),ex:st.e?st.e.id:null,blk:st.b?st.b.title:null});save();
-  document.querySelectorAll("[data-act=gel-now]").forEach(b=>b.textContent=`🍬 Tomé gel (${s.gels.length})`);
+  document.querySelectorAll("[data-act=gel-now]").forEach(b=>{if(b.dataset.tool){const sp=b.querySelector("span");if(sp)sp.textContent=`Gel (${s.gels.length})`}else b.textContent=`🍬 Tomé gel (${s.gels.length})`});
   toast(`Gel apuntado a las ${new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}. Vuelve a mirar el sensor en unos 15 minutos.`)}
 /* En la última vuelta de un bloque te digo qué viene, para que lo vayas montando durante el descanso */
 function nextBlockHint(){
@@ -2685,8 +2767,8 @@ function showRest(sec){
   const nx=P.steps[P.i];
   const el=document.createElement("div"); el.className="rest"; el.id="rest"; el.setAttribute("role","timer");
   el.innerHTML=`<span class="eyebrow" style="color:var(--court)">Descanso</span>
-   <div class="ring"><svg viewBox="0 0 240 240"><circle cx="120" cy="120" r="110" fill="none" stroke="#1a243a" stroke-width="14"/><circle id="rest-ring" cx="120" cy="120" r="110" fill="none" stroke="#3f7df4" stroke-width="14" stroke-linecap="round" stroke-dasharray="691" stroke-dashoffset="0"/></svg><output id="rest-out">${mmss(sec)}</output></div>
-   <div style="text-align:center"><div class="small muted">${nx.b!==P.steps[P.i-1]?.b?`Bloque nuevo · ${esc(nx.b.title)}`:"Ahora"}</div><div style="font:800 28px var(--display)">${esc(nx.e.name)}</div><div class="small muted">Serie ${nx.set+1} de ${nx.e.sets}</div></div>
+   <div class="ring"><svg viewBox="0 0 240 240"><circle cx="120" cy="120" r="110" fill="none" stroke="#1a243a" stroke-width="14"/><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fb0ff"/><stop offset="1" stop-color="#3f7df4"/></linearGradient></defs><circle id="rest-ring" cx="120" cy="120" r="110" fill="none" stroke="url(#rg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="691" stroke-dashoffset="0"/></svg><output id="rest-out">${mmss(sec)}</output></div>
+   <div class="nextup"><div class="eyebrow">${nx.b!==P.steps[P.i-1]?.b?`Bloque nuevo · ${esc(nx.b.title)}`:"Ahora toca"}</div><div style="font:800 28px/1.05 var(--display);margin:4px 0 2px">${esc(nx.e.name)}</div><div class="small muted">Serie ${nx.set+1} de ${nx.e.sets}${nx.e.presc?` · ${esc(nx.e.presc)}`:""}</div></div>
    ${nx.b!==P.steps[P.i-1]?.b&&nx.b.mat?`<div class="small" style="max-width:360px;text-align:center;padding:10px 14px;border-radius:12px;background:var(--surface);color:var(--text)">🧰 Prepara: ${esc(nx.b.mat)}</div>`:""}
    ${nextBlockHint()}
    ${(d=>{const x=d||P.steps[P.i-1]?.e;return x?`<div style="width:100%;max-width:360px">${exnBtn(x,d?"¿Cómo te fue? Comentar":"Comentar")}</div>`:""})(exnDone())}
@@ -3507,9 +3589,12 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.08a";
+const APP_VERSION="2026.12.09a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["✨","Pantalla de sesión nueva: arriba ves el bloque y una barra que se llena por bloques; abajo, una barra con todo a mano (vídeo, nota, corregir, luego, «hoy no» y gel) y el botón grande te dice qué viene después.","2026.12.09a"],
+ ["🎨","Diseño renovado en toda la app: más profundidad, pestañas flotantes y botones más claros. Todo funciona igual que antes.","2026.12.09a"],
+ ["🛡️","Por dentro: cada versión pasa ahora 16 pruebas automáticas antes de publicarse (sesiones enteras, reparto de la semana, molestias, copia de seguridad…). Si una falla, no se publica.","2026.12.09a"],
  ["🩹","Molestia activa: si marcas 4 o más en una zona, Hoy te lo recuerda y adapta la sesión quitando lo que carga esa zona. Con «Prefiero hacerla completa igualmente» decides tú. Y «Ya no me molesta» lo quita.","2026.12.08a"],
  ["✏️","En Progreso, «✏️ Corregir» en cada sesión: borra series que apuntaste sin hacer y apunta una molestia.","2026.12.08a"],
  ["🌙","«Después de tu sesión»: cómo acabó la glucosa y, si entrenaste por la tarde, el recordatorio de mirártela antes de acostarte.","2026.12.08a"],
@@ -3659,7 +3744,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.day&&!t.dataset.act){openDay(t.dataset.day,t.dataset.off);return}
   if(t.dataset.body){bodySel=t.dataset.body;render();return}
   if(t.dataset.video){openVideo(t.dataset.video);return}
-  if(t.dataset.tab){if(t.dataset.tab==="semana"&&tab!=="semana")weekOff=new Date().getDay()===0?1:0;tab=t.dataset.tab;render();window.scrollTo(0,0);return}
+  if(t.dataset.tab){if(t.dataset.tab==="semana"&&tab!=="semana")weekOff=new Date().getDay()===0?1:0;tab=t.dataset.tab;render();window.scrollTo(0,0);{const v=$("#view");v.classList.remove("enter");void v.offsetWidth;v.classList.add("enter")}return}
   if(t.dataset.lift){liftSel=t.dataset.lift;render();return}
   if(t.dataset.step){const m=t.dataset.step,dir=+t.dataset.d,cur=P.vals[m]||0,e=P.steps[P.i].e;const inc=m==="kg"?kgStep(e,cur,dir):STEP[m];P.vals[m]=Math.max(0,Math.round((cur+inc*dir)*10)/10);$("#v-"+m).textContent=fmtNum(P.vals[m]);if(m==="RIR"&&$("#rir-help"))$("#rir-help").textContent=rirShort(P.vals.RIR);if(m==="seg"&&$("#hold-sec"))$("#hold-sec").textContent=mmss(P.vals.seg);vibrate(8);return}
   if(t.dataset.rpe){F.rpe=+t.dataset.rpe;document.querySelectorAll("[data-rpe]").forEach(b=>b.setAttribute("aria-pressed",b===t));$("#rpe-txt").innerHTML=rpeScale(F.rpe);$("#f-load").textContent=F.rpe*(parseInt($("#f-min").value,10)||0);return}
