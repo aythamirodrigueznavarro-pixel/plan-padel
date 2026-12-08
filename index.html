@@ -739,12 +739,15 @@ function materialize(day,date=new Date(),opts={}){
   let src=base.blocks, fl={};
   if(base.b2){fl=b2Blocks(base,date,w,opts);src=fl.blocks}
   const boost=failBoost(date), deload=(W.mul&&W.mul<1)||W.sets<0, boosted=[];
-  let blocks=src.map(b=>({...b,ex:b.ex.map(e=>{
+  const adj=GYM_IDS.includes(base.id)&&!deload&&!opts.short?(+opts.adj||0):0;let plusDone=false, adjN=0; /* ajuste del entrenador: −1 serie en lo largo o +1 en el principal */
+  let blocks=src.map((b,bi)=>({...b,ex:b.ex.map(e=>{
     const multi=e.sets>1;
     let sets=e.sets;
     if(multi&&!e.fx)sets=W.mul?Math.max(1,Math.round(e.sets*W.mul)):Math.max(1,e.sets+W.sets);
     if(multi&&fl.sunLite)sets=Math.max(1,sets-1);
     const fb=boost[e.id];if(fb&&multi&&!e.fx&&!deload&&!fl.sunLite&&!opts.short&&!opts.mid&&!boosted.some(x=>x.e.id===e.id)){sets+=1;boosted.push({e,fb})}
+    if(adj<0&&bi>0&&multi&&!e.fx&&sets>=3){sets-=1;adjN++}
+    if(adj>0&&!plusDone&&bi>0&&multi&&!e.fx&&sets<=4&&e.metrics.includes("kg")&&e.defaults.RIR!=null&&!fl.sunLite){sets+=1;plusDone=true;adjN++}
     const d={...e.defaults};
     if(d.RIR!=null)d.RIR=Math.max(e.rirMin??W.rirMin??0,d.RIR+W.rir);
     const presc=e.presc.replace("{S}",sets).replace("{R}",d.RIR??"");
@@ -761,7 +764,7 @@ function materialize(day,date=new Date(),opts={}){
   const bNote=boosted.length?"🎾 Por tu diario de partidos: "+boosted.map(x=>`+1 serie de ${x.e.name.charAt(0).toLowerCase()+x.e.name.slice(1)} (marcaste «${(FAILS.find(f=>f.k===x.fb.f)||{n:x.fb.f}).n}» en ${x.fb.n} de ${x.fb.of} partidos)`).join("; ")+".":"";
   const nn=[...(fl.notes||[]),...(bNote?[bNote]:[])];
   const sub=nn.length?nn.join(" ")+" "+base.sub:base.sub;
-  return {...base,sub,blocks,week:w,weekText:W.t,short:!!opts.short,mid,block:bk.n};
+  return {...base,sub,blocks,week:w,weekText:W.t,short:!!opts.short,mid,block:bk.n,adj:adjN?adj:0};
 }
 /* Duración estimada: trabajo de cada serie + descansos + 20" por cambio de ejercicio + 2' por bloque */
 /* Duración estimada, ajustada con tu sesión real del 24-11: trabajo (x2 si es por lado), descanso de la app,
@@ -813,7 +816,7 @@ function fixState(){["sessions","sets"].forEach(k=>{if(!Array.isArray(S[k]))S[k]
   S.health=Object.assign({glucose:[],workouts:[]},S.health&&typeof S.health==="object"?S.health:{});
   ["glucose","workouts"].forEach(k=>{if(!Array.isArray(S.health[k]))S.health[k]=[]});
   if(S.body&&!Array.isArray(S.body))S.body=[];if(S.jumps&&!Array.isArray(S.jumps))S.jumps=[];
-  ["pad","comps"].forEach(k=>{if(S[k]!=null&&!Array.isArray(S[k]))S[k]=[]});
+  ["pad","comps","painLog"].forEach(k=>{if(S[k]!=null&&!Array.isArray(S[k]))S[k]=[]});if(S.coach!=null&&(typeof S.coach!=="object"||Array.isArray(S.coach)))S.coach={};
   ["opts","planned","skip","tests","prefs"].forEach(k=>{if(S[k]!=null&&(typeof S[k]!=="object"||Array.isArray(S[k])))S[k]={}})}
 fixState();
 let saveWarned=false;
@@ -857,8 +860,8 @@ const todayBase=()=>{const now=new Date(),o=dayOpts(),st=weekState(now),wd=st.to
   return base};
 const effMid=()=>!!dayOpts().mid&&!effShort();
 /* Minutos de la sesión normal y de la intermedia de hoy; null si ya es corta de por sí */
-function midInfo(){const base=todayBase();if(!GYM_IDS.includes(base.id))return null;const o={...dayOpts(),short:false,compete:effCompete(),inj:effInj()?injAvoid():null},n=materialize(base,new Date(),{...o,mid:false});if(!GYM_IDS.includes(n.id)||estimateMinutes(n)<=MID_FROM&&!dayOpts().mid)return null;const r={n:estimateMinutes(n),m:estimateMinutes(materialize(base,new Date(),{...o,mid:true}))};return r.n-r.m>=4||dayOpts().mid?r:null}
-const today=()=>{const o=dayOpts();return materialize(todayBase(),new Date(),{...o,mid:effMid(),short:effShort(),compete:effCompete()&&(!!forcedGym()||!weekState().doneToday),inj:effInj()?injAvoid():null})}; /* si ya hiciste la D, no se convierte en activación */
+function midInfo(){const base=todayBase();if(!GYM_IDS.includes(base.id))return null;const o={...dayOpts(),short:false,compete:effCompete(),inj:effInj()?injAvoid():null,adj:effAdj()},n=materialize(base,new Date(),{...o,mid:false});if(!GYM_IDS.includes(n.id)||estimateMinutes(n)<=MID_FROM&&!dayOpts().mid)return null;const r={n:estimateMinutes(n),m:estimateMinutes(materialize(base,new Date(),{...o,mid:true}))};return r.n-r.m>=4||dayOpts().mid?r:null}
+const today=()=>{const o=dayOpts();return materialize(todayBase(),new Date(),{...o,mid:effMid(),short:effShort(),compete:effCompete()&&(!!forcedGym()||!weekState().doneToday),inj:effInj()?injAvoid():null,adj:effAdj()})}; /* si ya hiciste la D, no se convierte en activación */
 /* El día después de competir: pierna (D) en versión corta o descanso */
 function postCompCard(){
   const now=new Date(), st=weekState(now);
@@ -1620,6 +1623,7 @@ function openAlarm(){
    ${box("var(--heart)","Llama al 112",["Dolor u opresión en el pecho, o ahogo que no es normal por el esfuerzo","Desmayo o casi desmayo","Pérdida de conocimiento o mucha confusión (también con la glucosa)"])}
    ${box("var(--heart)","Ve a urgencias hoy",["Gemelo o Aquiles: chasquido o sensación de pedrada, dolor brusco, no puedes seguir o no puedes ponerte de puntillas con esa pierna","Lumbar: pérdida de fuerza o sensibilidad en las dos piernas, adormecimiento en genitales o ano, o cambios al orinar o ir al baño","Lumbar tras una caída o golpe fuerte","Rodilla o tobillo que se hincha rápido, se bloquea o no te aguanta de pie","Muslo (isquio): pinchazo o tirón brusco al correr, con chasquido, morado o hinchazón, o si cojeas o no puedes apoyar bien (si es solo una molestia, fisio en 1-2 días)"])}
    ${box("var(--warn)","Consulta médica pronto",["Dolor con fiebre","Dolor que empeora rápido o no te deja dormir","Molestia que sigue igual más de una semana: tu fisio"])}
+   <button class="ghostbtn small" data-act="bodymap">🧍 Apuntarlo en el mapa del cuerpo (zona, lado y de 0 a 10)</button>
    <div class="small" style="color:var(--text)"><b>Apuntar una molestia de tu última sesión</b> (mañana te pregunto cómo va):</div>
    <div class="chips" style="flex-wrap:wrap">${PAINZ.map(z=>`<button class="chip" data-act="alarm-pain" data-z="${z.k}" style="background:var(--surface2);color:var(--text)">${z.n}</button>`).join("")}</div>
    <p class="small" style="margin:0;color:var(--text)">Si te notas raro, mírate la glucosa y sigue la pauta de tu endocrino.</p></div>`;
@@ -1634,7 +1638,7 @@ const INJ_AVOID={
  codo:["farmer","pinch","curl-martillo","curl-inclinado","triceps-polea","muneca-flex","pronosup","dominada"]};
 function injZones(now=new Date()){
   const last={};
-  [...S.sessions.filter(s=>s.status!=="en curso").map(s=>({start:s.start,p:s.pain||{}})),...S.health.workouts.filter(w=>w.padel&&w.pain).map(w=>({start:w.start,p:w.pain}))]
+  [...S.sessions.filter(s=>s.status!=="en curso").map(s=>({start:s.start,p:s.pain||{}})),...S.health.workouts.filter(w=>w.padel&&w.pain).map(w=>({start:w.start,p:w.pain})),...(Array.isArray(S.painLog)?S.painLog:[]).filter(x=>x&&x.z).map(x=>({start:x.t,p:{[x.z]:+x.v}}))]
     .filter(x=>{const d=new Date(x.start);return d<=now&&now-d<10*864e5}).sort((a,b)=>new Date(a.start)-new Date(b.start))
     .forEach(x=>Object.entries(x.p).forEach(([z,v])=>{if(INJ_AVOID[z])last[z]={z,v,d:new Date(x.start)}}));
   return Object.values(last).filter(o=>o.v>=4&&!(((S.injOff||{})[o.z]||"")>=localKey(o.d)));
@@ -1724,6 +1728,332 @@ function homeBtn(d,done,md,now){
   if(d.id==="H")return `<button class="ghostbtn" data-act="day-unswap">Volver a lo que tocaba hoy</button>`;
   return `<button class="ghostbtn" data-act="plan-apply" data-id="H">🏠 Hoy entreno en casa (≈${estimateMinutes(materialize(HOME,now))}')</button>`;
 }
+/* ============ ENTRENADOR QUE SE AJUSTA SOLO ============
+   Cada semana lee cómo te fue en los últimos 10 días (esfuerzo real frente al previsto, repeticiones en reserva,
+   cómo llegas, sesiones a medias, molestias, carga total y salto) y propone un ajuste de SERIES:
+     −1 → una serie menos en los ejercicios de 3 o más series y los pesos no suben (se aplica solo; lo puedes rechazar)
+     +1 → una serie más en el ejercicio principal (solo si lo aceptas)
+   Explica siempre por qué. Nunca toca nada de glucosa, insulina ni comida. Tú decides. */
+let COACH_C=null;
+const coachKey=(now=new Date())=>localKey(monday(now));
+function coachSignals(now=new Date()){
+  const from=addDays(now,-10), inWin=t=>{const d=new Date(t);return d>=from&&d<=now};
+  const ses=S.sessions.filter(s=>s.status!=="en curso"&&GYM_IDS.includes(gymIdOf(s))&&inWin(s.start));
+  const sig=[], add=(k,pts,t)=>sig.push({k,pts,t}), avg=a=>a.reduce((x,y)=>x+y,0)/a.length, f1=v=>fmtNum(Math.round(v*10)/10);
+  /* 1 · Esfuerzo de la sesión frente al previsto */
+  const rp=ses.filter(s=>s.rpe>0&&s.status==="completa").map(s=>{const d=DAYS.find(x=>x.id===gymIdOf(s));return d&&d.rpe?{r:s.rpe,lo:d.rpe[0],hi:d.rpe.at(-1)}:null}).filter(Boolean);
+  if(rp.length>=2){const r=avg(rp.map(x=>x.r)),hi=avg(rp.map(x=>x.hi)),lo=avg(rp.map(x=>x.lo));
+    if(r>hi+0.75)add("rpe",-2,`Las sesiones te cuestan más de lo previsto: esfuerzo medio ${f1(r)} y tocaba ${f1(lo)}–${f1(hi)}.`);
+    else if(r<lo-1)add("rpe",1,`Las sesiones te resultan más fáciles de lo previsto: esfuerzo medio ${f1(r)} y tocaba ${f1(lo)}–${f1(hi)}.`);
+    else add("rpe",0,`Esfuerzo de las sesiones en lo previsto (${f1(r)} de media).`)}
+  /* 2 · Repeticiones en reserva: lo que apuntas frente a lo que tocaba */
+  const ids=new Set(ses.map(s=>s.id)), ws=S.sets.filter(x=>ids.has(x.sid)&&x.RIR!=null&&x.tRIR!=null&&+x.kg>0);
+  if(ws.length>=8){const d=avg(ws.map(x=>x.RIR-x.tRIR));
+    if(d<=-1)add("rir",-2,`En las series llegas más justo de lo marcado: de media, ${f1(-d)} repeticiones menos en reserva.`);
+    else if(d>=1.5)add("rir",1,`En las series te sobran repeticiones (${f1(d)} más de las marcadas). Los pesos ya suben solos.`);
+    else add("rir",0,"Repeticiones en reserva: como tocaba.")}
+  /* 3 · Cómo llegas (sueño, piernas, energía y ánimo) */
+  const rd=ses.map(s=>s.ready).filter(r=>r&&r.sc);
+  if(rd.length>=2){const sc=avg(rd.map(r=>r.sc)),sl=avg(rd.map(r=>r.sleep||3)),lg=avg(rd.map(r=>r.legs||3)),md=avg(rd.map(r=>r.mood||3));
+    const what=[sl<=2.5?"sueño":"",lg<=2.5?"piernas":"",md<=2.5?"ánimo":""].filter(Boolean).join(" y ");
+    if(sc<2.8)add("ready",-2,`Llegas tocado a las sesiones (${f1(sc)} sobre 5${what?`; lo más bajo: ${what}`:""}).`);
+    else if(sc<3.3||lg<=2.5)add("ready",-1,`Llegas regular a las sesiones (${f1(sc)} sobre 5${what?`; lo más bajo: ${what}`:""}).`);
+    else if(sc>=4.2)add("ready",1,`Llegas muy bien a las sesiones (${f1(sc)} sobre 5).`);
+    else add("ready",0,`Llegas bien a las sesiones (${f1(sc)} sobre 5).`)}
+  /* 4 · Sesiones que no pudiste terminar por cansancio o por encontrarte mal */
+  const part=ses.filter(s=>s.status==="parcial"&&["Cansado","Me encuentro mal"].includes(s.reason)).length;
+  if(part>=2)add("parcial",-2,`Dejaste ${part} sesiones a medias por cansancio o por encontrarte mal.`);
+  else if(part===1)add("parcial",-1,"Dejaste una sesión a medias por cansancio o por encontrarte mal.");
+  /* 5 · Molestias */
+  const w7=addDays(now,-7), knee=Math.max(0,...ses.filter(s=>new Date(s.start)>=w7).map(s=>+s.knee||0)), inj=injZones(now);
+  if(inj.length||knee>=4)add("dolor",-1,`Molestia activa (${[...inj.map(o=>(PAINZ.find(p=>p.k===o.z)||{n:o.z}).n.toLowerCase()),knee>=4?"rodilla":""].filter(Boolean).join(", ")}): con dolor no se sube nada.`);
+  /* 6 · Carga total (gimnasio + pádel) frente a tu semana habitual */
+  const ac=acwr();
+  if(ac){if(ac.r>1.4)add("carga",-2,`Llevas mucha más carga de lo habitual (×${fmtNum(Math.round(ac.r*100)/100)} de tu semana normal, contando el pádel).`);
+    else if(ac.r>1.25)add("carga",-1,`Llevas más carga de lo habitual (×${fmtNum(Math.round(ac.r*100)/100)} de tu semana normal, contando el pádel).`);
+    else add("carga",0,`Carga total en tu línea (×${fmtNum(Math.round(ac.r*100)/100)} de tu semana normal).`)}
+  /* 7 · Salto: semáforo de cansancio de las piernas */
+  try{const js=jumpStatus();if(js&&js.lvl==="rojo")add("salto",-2,"El salto ha bajado bastante respecto a tu marca: piernas cansadas.");else if(js&&js.lvl==="amarillo")add("salto",-1,"El salto está algo por debajo de tu marca.")}catch(_){}
+  return {sig,n:ses.length};
+}
+function coachLive(now=new Date()){
+  const W=weekInfo(now), deload=(W.mul&&W.mul<1)||W.sets<0, {sig,n}=coachSignals(now);
+  const neg=sig.filter(s=>s.pts<0).reduce((a,s)=>a+s.pts,0), pos=sig.filter(s=>s.pts>0).reduce((a,s)=>a+s.pts,0);
+  let lvl=0;
+  if(n>=2&&!deload){if(neg<=-3)lvl=-1;else if(neg===0&&pos>=2)lvl=1}
+  return {lvl,sig,n,deload};
+}
+/* La decisión de la semana se guarda el primer día que abres la app; a mitad de semana solo cambia a peor (si aparecen señales nuevas) */
+function coachPlan(now=new Date()){
+  const key=coachKey(now)+"|"+dayKey(now)+"|"+S.sessions.length+"|"+S.sets.length+"|"+S.health.workouts.length+"|"+JSON.stringify(S.injOff||0);
+  if(COACH_C&&COACH_C.S===S&&COACH_C.key===key)return COACH_C.v;
+  const live=coachLive(now), wk=coachKey(now);S.coach=S.coach&&typeof S.coach==="object"?S.coach:{};
+  let st=S.coach[wk];
+  if(!st||(live.lvl<0&&st.lvl>=0)||(st.lvl>0&&live.sig.some(s=>s.pts<0))){
+    const nl=!st?live.lvl:live.lvl<0?-1:0;
+    if(!st||st.lvl!==nl){st={lvl:nl,why:live.sig.filter(s=>nl<0?s.pts<0:nl>0?s.pts>0:false).map(s=>s.t),at:localKey(now),dec:null};S.coach[wk]=st;
+      Object.keys(S.coach).sort().slice(0,-12).forEach(k=>delete S.coach[k]);try{save()}catch(_){}}}
+  const v={...st,sig:live.sig,n:live.n,deload:live.deload};COACH_C={S,key,v};return v;
+}
+/* Lo que se aplica de verdad hoy: bajar se aplica salvo que lo rechaces; subir, solo si lo aceptas */
+function effAdj(now=new Date()){const c=coachPlan(now);if(!c||!c.lvl)return 0;return c.lvl<0?(c.dec==="no"?0:-1):(c.dec==="si"?1:0)}
+function coachDecide(v){const c=S.coach&&S.coach[coachKey()];if(!c)return;c.dec=v;COACH_C=null;save();render()}
+function coachAdjCard(){
+  const c=coachPlan();if(!c||!c.lvl||c.deload)return "";
+  const why=c.why&&c.why.length?`<ul class="small" style="margin:0;padding-left:18px;color:var(--text);display:flex;flex-direction:column;gap:3px">${c.why.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:"";
+  if(c.lvl<0){const on=c.dec!=="no";
+    return `<section class="card" style="display:flex;flex-direction:column;gap:10px;border:1px solid ${on?"var(--court)":"var(--line)"}"><div class="eyebrow" style="color:var(--court)">Tu entrenador · ajuste de la semana</div>
+     ${on?`<div style="font-weight:700">Esta semana, un poco menos.</div><div class="small" style="color:var(--text)">He quitado <b>1 serie</b> de los ejercicios de 3 o más series, y los pesos no suben. El calentamiento y la prevención se quedan igual.</div><div class="small muted">Por qué:</div>${why}
+       <button class="ghostbtn small" data-act="coach-adj" data-v="no">Prefiero el plan tal cual</button>`
+      :`<div class="small" style="color:var(--text)">Te propuse bajar una serie esta semana y preferiste el plan tal cual. Decides tú.</div>${why}<button class="ghostbtn small" data-act="coach-adj" data-v="">Aplicar el ajuste</button>`}
+     <p class="small muted" style="margin:0">Se revisa cada lunes con tus datos. No toca nada de tu glucosa ni de tu pauta.</p></section>`}
+  if(c.dec==="no")return "";
+  return `<section class="card" style="display:flex;flex-direction:column;gap:10px;border:1px solid var(--ok)"><div class="eyebrow" style="color:var(--ok)">Tu entrenador · ajuste de la semana</div>
+   ${c.dec==="si"?`<div style="font-weight:700">✓ Una serie más en el ejercicio principal.</div><div class="small" style="color:var(--text)">Solo en el primer ejercicio de fuerza de cada sesión. El resto, igual.</div><button class="ghostbtn small" data-act="coach-adj" data-v="no">Quitarla</button>`
+    :`<div style="font-weight:700">Vas sobrado: ¿una serie más?</div><div class="small" style="color:var(--text)">Si quieres, esta semana añado <b>1 serie</b> al primer ejercicio de fuerza de cada sesión. Nada más cambia.</div><div class="small muted">Por qué:</div>${why}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghostbtn small" style="border-color:var(--ok);color:var(--ok)" data-act="coach-adj" data-v="si">Sí, añádela</button><button class="ghostbtn small" data-act="coach-adj" data-v="no">No, así está bien</button></div>`}</section>`;
+}
+/* En Semana: todas las señales que mira, con su color, para que veas de dónde sale cada decisión */
+function coachSignalsCard(){
+  const c=coachPlan(), head='<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow">Cómo te ve tu entrenador</div>';
+  if(!c||c.n<2)return head+'<p class="small muted" style="margin:0">Cuando lleves 2 sesiones de gimnasio en 10 días, aquí verás lo que miro para ajustarte la semana: esfuerzo, repeticiones en reserva, cómo llegas, molestias, carga y salto.</p></section>';
+  const col=p=>p<0?"var(--warn)":p>0?"var(--ok)":"var(--muted)", eff=effAdj();
+  return head+`<div style="font-weight:700">${c.deload?"Semana de descarga: ya es suave, no ajusto nada.":eff<0?"Semana con una serie menos.":eff>0?"Semana con una serie más en lo principal.":c.lvl<0?"Te propuse bajar y preferiste el plan tal cual.":c.lvl>0&&c.dec!=="no"?"Vas sobrado: en Hoy puedes añadir una serie.":"Semana normal: el plan tal cual."}</div>
+   ${c.sig.map(s=>`<div class="small" style="display:grid;grid-template-columns:10px 1fr;gap:8px;align-items:baseline;color:var(--text)"><i style="width:8px;height:8px;border-radius:50%;background:${col(s.pts)};display:inline-block"></i><span>${esc(s.t)}</span></div>`).join("")}
+   <p class="small muted" style="margin:0">Miro los últimos 10 días. Bajar se aplica solo y lo puedes rechazar; subir, solo si tú quieres.</p></section>`;
+}
+/* ============ MAPA DEL CUERPO ============
+   Tocas la zona que molesta y ves su historia: cuándo empezó, cómo evoluciona y qué ejercicios te cambia.
+   Junta lo que apuntas al cerrar el gimnasio, en el diario de pádel y directamente aquí (S.painLog).
+   Vista de frente: tu derecha queda a la izquierda del dibujo. De espaldas, al revés. */
+const BZ=[
+ {k:"cuello",n:"Cuello",pts:[["b",50,31]]},
+ {k:"hombro",n:"Hombro",par:1,pts:[["f",26,43,"d"],["f",74,43,"i"],["b",26,43,"i"],["b",74,43,"d"]]},
+ {k:"codo",n:"Codo",par:1,pts:[["f",21,74,"d"],["f",79,74,"i"],["b",21,74,"i"],["b",79,74,"d"]]},
+ {k:"muneca",n:"Muñeca",par:1,pts:[["f",15,104,"d"],["f",85,104,"i"]]},
+ {k:"lumbar",n:"Lumbar",pts:[["b",50,94]]},
+ {k:"cadera",n:"Cadera / ingle",par:1,pts:[["f",41,118,"d"],["f",59,118,"i"]]},
+ {k:"cuad",n:"Cuádriceps",par:1,pts:[["f",41,141,"d"],["f",59,141,"i"]]},
+ {k:"isquio",n:"Isquio (muslo de atrás)",par:1,pts:[["b",41,141,"i"],["b",59,141,"d"]]},
+ {k:"rodilla",n:"Rodilla",par:1,pts:[["f",40,163,"d"],["f",60,163,"i"]]},
+ {k:"gemelo",n:"Gemelo / Aquiles",par:1,pts:[["b",40,185,"i"],["b",60,185,"d"]]},
+ {k:"tobillo",n:"Tobillo",par:1,pts:[["f",40,206,"d"],["f",60,206,"i"]]}];
+const bzOf=k=>BZ.find(z=>z.k===k), SIDE_N={i:"izquierdo",d:"derecho"}, SIDE_F={i:"izquierda",d:"derecha"};
+const bzFem=k=>["muneca","cadera","rodilla","lumbar"].includes(k);
+const bzSide=(k,s)=>s?(bzFem(k)?SIDE_F[s]:SIDE_N[s]):"";
+function painHist(k){const out=[];
+  S.sessions.filter(s=>s.status!=="en curso").forEach(s=>{const v=k==="rodilla"?s.knee:(s.pain&&s.pain[k]);if(v!=null&&isFinite(+v))out.push({t:+new Date(s.start),v:+v,src:"gimnasio",side:k==="rodilla"?"d":null,note:s.note||""})});
+  S.health.workouts.filter(w=>w.padel&&w.pain).forEach(w=>{const v=w.pain[k];if(v!=null&&isFinite(+v))out.push({t:+new Date(w.start),v:+v,src:"pádel",side:null})});
+  (Array.isArray(S.painLog)?S.painLog:[]).filter(x=>x&&x.z===k).forEach(x=>out.push({t:+new Date(x.t),v:+x.v,src:"apuntado",side:x.side||null,note:x.note||""}));
+  return out.filter(x=>isFinite(x.t)&&isFinite(x.v)&&x.t<=Date.now()+6e4).sort((a,b)=>a.t-b.t)}
+/* Cómo está ahora (último apunte de las 2 últimas semanas) y desde cuándo dura el episodio */
+function painNow(k,side){const h=painHist(k).filter(x=>!side||!x.side||x.side===side), last=h.at(-1);
+  if(!last||Date.now()-last.t>14*864e5)return {v:0,h,last:null,since:null,max:0};
+  let i=h.length-1;while(i>0&&h[i-1].v>0&&h[i].t-h[i-1].t<21*864e5)i--;
+  const ep=h.slice(i).filter(x=>x.v>0);
+  return {v:last.v,h,last,since:last.v>0&&ep.length?ep[0].t:null,max:ep.length?Math.max(...ep.map(x=>x.v)):0}}
+const painCol=v=>v>=7?"var(--heart)":v>=4?"var(--warn)":v>=1?"#e6cf5a":"none";
+function bodyFig(view,stat){
+  const c="#22304d", mk=(x1,y1,x2,y2,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${w}"/><line x1="${100-x1}" y1="${y1}" x2="${100-x2}" y2="${y2}" stroke-width="${w}"/>`;
+  const zones=BZ.flatMap(z=>z.pts.filter(p=>p[0]===view).map(p=>{const v=painNow(z.k,z.k==="rodilla"?null:p[3]||null).v, vv=z.k==="rodilla"&&p[3]!=="d"?painNow(z.k,"i").v:v, on=vv>0, lab=`${z.n}${p[3]?" "+bzSide(z.k,p[3]):""}${on?`: ${vv} sobre 10`:""}`;
+    return stat?(on?`<g><circle cx="${p[1]}" cy="${p[2]}" r="8" fill="${painCol(vv)}"/><text x="${p[1]}" y="${p[2]+3.2}" text-anchor="middle" font-size="9" font-weight="700" fill="#111">${vv}</text></g>`:"")
+     :`<g data-act="bz" data-z="${z.k}" data-side="${p[3]||""}" role="button" tabindex="0" aria-label="${lab}" style="cursor:pointer"><circle cx="${p[1]}" cy="${p[2]}" r="11" fill="transparent"/>${on?`<circle cx="${p[1]}" cy="${p[2]}" r="8.5" fill="${painCol(vv)}" stroke="rgba(0,0,0,.35)"/><text x="${p[1]}" y="${p[2]+3.2}" text-anchor="middle" font-size="9" font-weight="700" fill="#1a220a" style="pointer-events:none">${vv}</text>`:`<circle cx="${p[1]}" cy="${p[2]}" r="5.5" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.34)" stroke-width="1" stroke-dasharray="2 2"/>`}</g>`})).join("");
+  return `<svg viewBox="0 0 100 222" width="100%" role="img" aria-label="Cuerpo visto ${view==="f"?"de frente":"de espaldas"}" style="max-height:330px">
+   <g stroke="${c}" stroke-linecap="round" fill="none">${mk(27,44,21,74,11)}${mk(21,74,15,103,9)}${mk(42,120,40,162,16)}${mk(40,162,40,204,12)}</g>
+   <circle cx="50" cy="15" r="11" fill="${c}"/><rect x="45" y="24" width="10" height="11" fill="${c}"/>
+   <path d="M28 37 Q50 31 72 37 Q74 38 73 46 L68 98 Q67 110 69 122 L31 122 Q33 110 32 98 L27 46 Q26 38 28 37Z" fill="${c}"/>
+   <circle cx="14" cy="109" r="5" fill="${c}"/><circle cx="86" cy="109" r="5" fill="${c}"/><ellipse cx="39" cy="213" rx="6.5" ry="4" fill="${c}"/><ellipse cx="61" cy="213" rx="6.5" ry="4" fill="${c}"/>
+   ${view==="b"?`<path d="M50 38V118" stroke="rgba(255,255,255,.10)" stroke-width="1.2" fill="none"/>`:`<path d="M40 60Q50 66 60 60" stroke="rgba(255,255,255,.10)" stroke-width="1.2" fill="none"/>`}
+   ${zones}</svg>`;
+}
+function bodyMapHtml(stat){return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div style="text-align:center">${bodyFig("f",stat)}<div class="small muted">De frente</div></div><div style="text-align:center">${bodyFig("b",stat)}<div class="small muted">De espaldas</div></div></div>`}
+function bodyMapCard(){
+  const act=BZ.map(z=>({z,p:painNow(z.k)})).filter(o=>o.p.v>0).sort((a,b)=>b.p.v-a.p.v);
+  return `<section class="card" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div class="eyebrow">Mapa del cuerpo</div><span class="small muted">toca una zona</span></div>
+   ${bodyMapHtml(false)}
+   ${act.length?`<div class="chips">${act.map(o=>`<button class="chip" data-act="bz" data-z="${o.z.k}" data-side="" style="background:color-mix(in srgb,${painCol(o.p.v)} 22%,transparent);color:var(--text)">${esc(o.z.n)} · ${o.p.v}/10</button>`).join("")}</div>`:`<div class="small muted">Sin molestias apuntadas en las dos últimas semanas. Si notas algo, toca la zona y apúntalo: verás cómo evoluciona.</div>`}
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghostbtn small" data-act="physio">📄 Informe para el fisio</button><button class="ghostbtn small" data-act="gl-report">📄 Informe para el endocrino</button></div></section>`;
+}
+/* El mapa en una ventana (desde «Me ha pasado algo», sin salir de donde estés) */
+function closeBodyMapSheet(){$("#bmap")?.remove()}
+function openBodyMapSheet(){const el=document.createElement("div");el.className="sheet";el.id="bmap";
+  el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Mapa del cuerpo"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="title" style="font-size:26px">¿Dónde molesta?</h2><button class="iconbtn" data-act="bmap-close" aria-label="Cerrar">${ICON.x}</button></div><p class="small muted" style="margin:0">Toca la zona. De frente, tu lado derecho queda a la izquierda del dibujo.</p>${bodyMapHtml(false)}</div>`;
+  $("#layer").appendChild(el)}
+/* Ejercicios de esta semana que la app quita si esa zona molesta 4 o más */
+function bzExercises(k){if(!INJ_AVOID[k])return [];const av=new Set(INJ_AVOID[k]);try{return [...new Set(GYM_IDS.flatMap(id=>materialize(DAYS.find(d=>d.id===id),new Date(),{}).blocks.flatMap(b=>b.ex)).filter(e=>av.has(e.id)).map(e=>e.name))]}catch(_){return []}}
+let BZS=null;
+function openZone(k,side){
+  const z=bzOf(k);if(!z)return;$("#bzone")?.remove();
+  if(!BZS||BZS.k!==k)BZS={k,side:side||(k==="rodilla"?"d":null)};else if(side)BZS.side=side;
+  const p=painNow(k), h=p.h.slice(-24), exs=bzExercises(k), tip=(PAINZ.find(x=>x.k===k)||{}).tip;
+  const fd=t=>new Date(t).toLocaleDateString("es-ES",{day:"numeric",month:"short"}), days=t=>Math.max(0,Math.round((Date.now()-t)/864e5));
+  const trend=(()=>{const a=p.h.filter(x=>p.since&&x.t>=p.since);if(a.length<2)return "";const d=a.at(-1).v-a[0].v;return d<=-2?"Va a mejor.":d>=2?"Va a peor: que lo vea tu fisio.":"Sigue parecido."})();
+  const bars=h.length?`<svg viewBox="0 0 ${Math.max(120,h.length*14)} 64" width="100%" height="64" preserveAspectRatio="none" role="img" aria-label="Evolución de la molestia"><line x1="0" x2="100%" y1="${54-4*4.6}" y2="${54-4*4.6}" stroke="rgba(245,168,68,.5)" stroke-dasharray="3 4"/>${h.map((x,i)=>`<rect x="${i*14+2}" y="${54-Math.max(0.6,x.v)*4.6}" width="10" height="${Math.max(0.6,x.v)*4.6}" rx="2.5" fill="${x.v>0?painCol(x.v):"rgba(82,207,144,.55)"}"><title>${fd(x.t)}: ${x.v}/10</title></rect>`).join("")}</svg><div class="small muted" style="display:flex;justify-content:space-between"><span>${fd(h[0].t)}</span><span>la raya es el 4: a partir de ahí la app adapta</span><span>${fd(h.at(-1).t)}</span></div>`:"";
+  const el=document.createElement("div");el.className="sheet";el.id="bzone";
+  el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(z.n)}">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="title" style="font-size:26px">${esc(z.n)}</h2><button class="iconbtn" data-act="bz-close" aria-label="Cerrar">${ICON.x}</button></div>
+   <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:8px">
+     ${p.last?`<div style="display:flex;align-items:baseline;gap:10px"><b class="num" style="font:800 44px/1 var(--display);color:${p.v>0?painCol(p.v):"var(--ok)"}">${p.v}</b><span class="small muted">sobre 10 · ${days(p.last.t)===0?"hoy":days(p.last.t)===1?"ayer":`hace ${days(p.last.t)} días`} (${p.last.src})</span></div>
+       ${p.since?`<div class="small" style="color:var(--text)">Empezó el <b>${fd(p.since)}</b> (${days(p.since)===0?"hoy":`hace ${days(p.since)} días`}). Lo máximo: ${p.max}/10. ${trend}</div>`:`<div class="small" style="color:var(--ok)">Ahora mismo, sin molestia.</div>`}`
+      :`<div class="small muted">Sin apuntes en las dos últimas semanas.</div>`}
+     ${bars}</div>
+   <div class="field"><label>¿Cómo está hoy? 0 es nada y 10, lo máximo</label>
+     ${z.par?`<div class="chips" style="margin:6px 0 8px">${["i","d"].map(s=>`<button class="chip" data-act="bz-side" data-s="${s}" aria-pressed="${BZS.side===s}" style="background:${BZS.side===s?"var(--court)":"var(--surface)"};color:${BZS.side===s?"var(--ink)":"var(--muted)"}">${s==="i"?"Lado izquierdo":"Lado derecho"}</button>`).join("")}</div>`:""}
+     <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:6px">${Array.from({length:11},(_,v)=>`<button data-act="bz-log" data-v="${v}" aria-label="${v} sobre 10" style="padding:11px 0;border-radius:10px;font-weight:700;background:${v===0?"color-mix(in srgb,var(--ok) 30%,var(--surface))":v>=7?"color-mix(in srgb,var(--heart) 30%,var(--surface))":v>=4?"color-mix(in srgb,var(--warn) 30%,var(--surface))":"var(--surface)"}">${v}</button>`).join("")}</div>
+     <input id="bz-note" placeholder="Nota opcional: cuándo duele, haciendo qué…" style="font:500 15px var(--body);margin-top:10px;border-top:1px solid var(--line);padding-top:10px" maxlength="160"></div>
+   <div class="small" style="color:var(--text)">${exs.length?`<b>Qué te cambia en el gimnasio:</b> con 4 o más, la app quita de tus sesiones de esta semana: ${exs.map(esc).join(", ")}. Si prefieres hacerla completa, lo decides tú en Hoy.`:INJ_AVOID[k]?"<b>Qué te cambia en el gimnasio:</b> esta semana no hay ejercicios que carguen esta zona.":k==="rodilla"?"<b>Qué te cambia en el gimnasio:</b> la rodilla ya se vigila al cerrar cada sesión; con 4 o más, sin saltos al día siguiente.":"<b>Qué te cambia en el gimnasio:</b> nada por ahora. Esta zona se apunta para que tu fisio vea la evolución."}</div>
+   ${tip?`<div class="small muted">Consejo: ${esc(tip)}</div>`:""}
+   ${p.h.length?`<div><div class="small muted" style="margin-bottom:4px">Últimos apuntes</div>${p.h.slice(-6).reverse().map(x=>`<div class="row small"><span>${fd(x.t)} · ${x.src}${x.side?" · "+(x.side==="i"?"izq.":"der."):""}${x.note&&x.src==="apuntado"?` · «${esc(x.note)}»`:""}</span><b class="num" style="color:${x.v>0?painCol(x.v):"var(--ok)"}">${x.v}/10</b></div>`).join("")}</div>`:""}
+   <button class="ghostbtn small" style="color:var(--heart)" data-act="alarm">¿Dolor brusco, chasquido o hinchazón? Mira las señales de alarma</button>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghostbtn small" data-act="physio">📄 Informe para el fisio</button><button class="ghostbtn small" data-act="bz-close">Cerrar</button></div></div>`;
+  $("#layer").appendChild(el);
+}
+function bzLog(v){
+  if(!BZS)return;const z=bzOf(BZS.k);if(!z)return;
+  if(z.par&&!BZS.side){toast("Dime antes qué lado: izquierdo o derecho");return}
+  if(!Array.isArray(S.painLog))S.painLog=[];
+  const note=($("#bz-note")?$("#bz-note").value:"").trim().slice(0,160);
+  S.painLog.push({z:z.k,side:z.par?BZS.side:null,v:+v,t:new Date().toISOString(),note});
+  if(S.painLog.length>600)S.painLog=S.painLog.slice(-600);
+  if(v>0&&S.injOff)delete S.injOff[z.k]; /* vuelve a molestar: la app vuelve a tenerlo en cuenta */
+  COACH_C=null;save();render();openZone(z.k);
+  toast(v>=4&&INJ_AVOID[z.k]?`${z.n}: ${v}/10 apuntado. La app adapta tus sesiones; tú decides.`:v>0?`${z.n}: ${v}/10 apuntado`:`${z.n}: sin molestia. Apuntado`);
+}
+
+/* ============ INFORME PARA EL FISIO ============
+   Una hoja con las molestias, su evolución, la carga semanal y lo que estabas haciendo. Sin glucosa ni medicación. */
+function openPhysio(){
+  $("#report")?.remove();
+  const now=new Date(), from=addDays(now,-56), f=d=>new Date(d).toLocaleDateString("es-ES",{day:"numeric",month:"short",year:"numeric"}), fs=d=>new Date(d).toLocaleDateString("es-ES",{day:"numeric",month:"short"});
+  const Z=BZ.map(z=>{const h=painHist(z.k).filter(x=>x.t>=+from),pos=h.filter(x=>x.v>0),p=painNow(z.k);return {z,h,pos,p}}).filter(o=>o.pos.length);
+  const m0=addDays(monday(now),-7*7), W=Array.from({length:8},(_,i)=>{const a=addDays(m0,7*i),b=addDays(a,7);
+    const gs=S.sessions.filter(s=>s.status!=="en curso"&&new Date(s.start)>=a&&new Date(s.start)<b), pw=realWorkouts().filter(w=>w.padel&&new Date(w.start)>=a&&new Date(w.start)<b);
+    return {a,n:gs.length,gm:gs.reduce((x,s)=>x+(+s.minutes||0),0),pm:pw.reduce((x,w)=>x+(+w.minutes||0),0),pn:pw.length,load:Math.round(loadBetween(a,b))}});
+  const mx=Math.max(1,...W.map(w=>w.load)), ac=acwr();
+  const ses=S.sessions.filter(s=>s.status!=="en curso"&&new Date(s.start)>=addDays(now,-28)).slice(-14).reverse();
+  const zn=k=>(bzOf(k)||PAINZ.find(p=>p.k===k)||{n:k}).n;
+  const removed=[...new Set(injZones(now).flatMap(o=>bzExercises(o.z)))];
+  const el=document.createElement("div");el.id="report";el.className="report";el.setAttribute("role","dialog");el.setAttribute("aria-label","Informe para el fisio");
+  el.innerHTML=`<div class="rp">
+   <div class="noprint" style="display:flex;justify-content:flex-end"><button class="iconbtn" data-act="rep-close" aria-label="Cerrar">${ICON.x}</button></div>
+   <header><div class="eyebrow">Informe para el fisioterapeuta</div><h2 style="font:800 34px/1.05 var(--display);margin:4px 0">Molestias y carga</h2>
+    <div class="small muted">Del ${f(from)} al ${f(now)} · Jugador de pádel de competición amateur · Fuerza en gimnasio 4 días por semana (plan por bloques de 4 semanas) · Datos apuntados por el jugador en Plan Pádel</div></header>
+   <section><h3>1. Molestias (escala de 0 a 10)</h3>
+    ${Z.length?`<div class="tbl"><table class="acts"><thead><tr><th>Zona</th><th>Lado</th><th>Ahora</th><th>Máx.</th><th>Empezó</th><th>Apuntes</th><th>Evolución</th></tr></thead><tbody>
+     ${Z.map(o=>{const sides=[...new Set(o.pos.map(x=>x.side).filter(Boolean))].map(s=>s==="i"?"izq.":"der.").join(" y ")||"—";return `<tr><td>${esc(o.z.n)}</td><td>${sides}</td><td class="${o.p.v>=4?"lo":""}">${o.p.last?o.p.v:"—"}</td><td>${Math.max(...o.pos.map(x=>x.v))}</td><td>${fs(o.pos[0].t)}</td><td>${o.pos.length}</td><td style="white-space:normal;text-align:left">${o.h.slice(-8).map(x=>`${fs(x.t)}: ${x.v}`).join(" · ")}</td></tr>`}).join("")}
+    </tbody></table></div>
+    <div style="max-width:320px;margin:6px auto 0">${bodyMapHtml(true)}</div>
+    ${Z.flatMap(o=>o.h.filter(x=>x.note&&x.src==="apuntado"&&x.v>0).map(x=>`<div class="small">${fs(x.t)} · ${esc(o.z.n)}: «${esc(x.note)}»</div>`)).join("")}`
+    :`<p class="small muted">Sin molestias apuntadas en este periodo.</p>`}</section>
+   <section><h3>2. Carga semanal (gimnasio y pádel)</h3>
+    <div class="tbl"><table><thead><tr><th>Semana del</th><th>Sesiones gym</th><th>Min gym</th><th>Pádel (veces)</th><th>Min pádel</th><th>Carga (UA)</th><th></th></tr></thead><tbody>
+     ${W.map(w=>`<tr><td>${fs(w.a)}</td><td>${w.n}</td><td>${w.gm}</td><td>${w.pn}</td><td>${w.pm}</td><td>${w.load}</td><td style="width:90px"><i style="display:block;height:8px;border-radius:4px;background:#3f7df4;width:${Math.round(w.load/mx*100)}%"></i></td></tr>`).join("")}
+    </tbody></table></div>
+    <div class="small muted">Carga = minutos × esfuerzo percibido (RPE) de cada sesión y partido.${ac?` Últimos 7 días frente a la media de las semanas anteriores: ×${fmtNum(Math.round(ac.r*100)/100)}.`:""}</div></section>
+   <section><h3>3. Últimas sesiones de gimnasio</h3>
+    ${ses.length?`<div class="tbl"><table class="acts"><thead><tr><th>Fecha</th><th>Sesión</th><th>Min</th><th>RPE</th><th>Rodilla</th><th>Otras molestias y notas</th></tr></thead><tbody>
+     ${ses.map(s=>{const pp=Object.entries(s.pain||{}).map(([k,v])=>`${zn(k)} ${v}`).join(", "), om=(s.omit||[]).map(o=>(exById(o[0])||{}).name).filter(Boolean), cm=Object.values(s.exn||{}).map(n=>`${n.n}: ${exnTxt(n)}`);
+       return `<tr><td>${fs(s.start)}</td><td style="white-space:normal">${esc(s.title||s.dayId)}${s.status==="parcial"?` (parcial${s.reason?": "+esc(s.reason.toLowerCase()):""})`:""}</td><td>${s.minutes}</td><td>${s.rpe||"—"}</td><td class="${s.knee>=4?"lo":""}">${s.knee??"—"}</td><td style="white-space:normal;text-align:left">${[pp,om.length?"No hizo: "+om.map(esc).join(", "):"",cm.map(esc).join("; "),s.note?`«${esc(s.note)}»`:""].filter(Boolean).join(" · ")||"—"}</td></tr>`}).join("")}
+    </tbody></table></div>`:`<p class="small muted">Sin sesiones en las últimas 4 semanas.</p>`}</section>
+   ${removed.length?`<section><h3>4. Ejercicios que la app está retirando ahora</h3><div class="small">${removed.map(esc).join(", ")}.</div><div class="small muted">Se retiran mientras la zona esté en 4 o más; el jugador puede decidir hacerlos.</div></section>`:""}
+   <p class="small muted">No incluye datos de glucosa ni de medicación. No es un diagnóstico. Generado con Plan Pádel el ${f(now)}.</p>
+   <div class="noprint" style="display:grid;gap:8px"><button class="ballbtn" data-act="rep-print">Guardar PDF / imprimir</button><button class="ghostbtn" data-act="rep-close">Cerrar</button></div>
+  </div>`;
+  document.body.appendChild(el);
+}
+/* ============ RESUMEN SEMANAL Y DE BLOQUE: qué mejoró, qué se mantiene, qué bajó y qué viene ============
+   Compara tu mejor serie de cada ejercicio (peso, repeticiones y las que te quedaban) con las 4 semanas anteriores. */
+function strengthDiff(a0,a1,b0,b1){
+  const ok=new Set(S.sessions.filter(s=>s.status!=="en curso").map(s=>s.id)), EX=new Map(allEx().map(e=>[e.id,e])), by={};
+  S.sets.forEach(x=>{if(!(+x.kg>0&&+x.reps>0)||!ok.has(x.sid))return;const t=new Date(x.t);if(t<b0||t>=a1)return;
+    const e=EX.get(x.ex), bar=e&&e.barbell?20:0, v=(+x.kg+bar)*(1+(+x.reps+Math.min(4,+x.RIR||0))/30);
+    const o=by[x.ex]=by[x.ex]||{name:e?e.name:x.ex,a:0,b:0,ax:null,bx:null,ses:new Map()};
+    if(t>=a0){if(v>o.a){o.a=v;o.ax=x}}else if(t<b1&&v>o.b){o.b=v;o.bx=x}
+    if(v>(o.ses.get(x.sid)||0))o.ses.set(x.sid,v)});
+  const fx=x=>`${fmtNum(+x.kg)} kg × ${x.reps}`, up=[],flat=[],down=[];
+  Object.values(by).filter(o=>o.a>0&&o.b>0).forEach(o=>{const d=(o.a-o.b)/o.b, last=[...o.ses.values()].slice(-3), stuck=last.length>=3&&(Math.max(...last)-Math.min(...last))/Math.max(...last)<0.015;
+    if(d>=0.015)up.push({d,t:`${o.name}: ${fx(o.ax)} (antes, ${fx(o.bx)})`});
+    else if(d<=-0.04)down.push({d,t:`${o.name}: ${fx(o.ax)} (antes, ${fx(o.bx)})`});
+    else flat.push({d:stuck?-1:0,t:`${o.name}: ${fx(o.ax)}${stuck?" · 3 sesiones igual":""}`})});
+  up.sort((x,y)=>y.d-x.d);down.sort((x,y)=>x.d-y.d);flat.sort((x,y)=>x.d-y.d);
+  return {up:up.map(x=>x.t),flat:flat.map(x=>x.t),down:down.map(x=>x.t),nuevos:Object.values(by).filter(o=>o.a>0&&!o.b).length};
+}
+function weekInsights(ref=new Date()){
+  const m=monday(ref), end=addDays(m,7), s=strengthDiff(m,end,addDays(m,-28),m), mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null, f1=v=>fmtNum(Math.round(v*10)/10);
+  const ses=S.sessions.filter(x=>x.status!=="en curso"&&new Date(x.start)>=m&&new Date(x.start)<end), gym=ses.filter(x=>GYM_IDS.includes(gymIdOf(x)));
+  const good=[...s.up.slice(0,5)], same=[...s.flat.slice(0,4)], bad=[...s.down.slice(0,4)], next=[];
+  const full=gym.filter(x=>x.status==="completa").length;
+  if(gym.length>=4)good.unshift(`Las 4 sesiones de gimnasio hechas${full===gym.length?", todas completas":""}.`);else if(gym.length)same.unshift(`${gym.length} de 4 sesiones de gimnasio.`);
+  const rd=mean(gym.map(x=>x.ready&&x.ready.sc).filter(Boolean));if(rd!=null){(rd>=3.8?good:rd<3?bad:same).push(`Cómo llegaste a las sesiones: ${f1(rd)} sobre 5.`)}
+  const pz=BZ.map(z=>({z,p:painNow(z.k)})).filter(o=>o.p.v>=4);if(pz.length&&end>new Date())bad.push(`Molestia activa: ${pz.map(o=>`${o.z.n.toLowerCase()} ${o.p.v}/10`).join(", ")}.`);
+  const part=gym.filter(x=>x.status==="parcial").length;if(part)bad.push(`${part} ${part===1?"sesión a medias":"sesiones a medias"}.`);
+  /* Lo que viene */
+  const nx=end, bkN=blockOf(nx), bkR=blockOf(ref);
+  try{next.push(`${bkN.n!==bkR.n?`Empieza el bloque ${bkN.n}. `:""}${weekInfo(nx).t}.`)}catch(_){}
+  const stuck=s.flat.filter(t=>/3 sesiones igual/.test(t)).length;if(stuck)next.push(`${stuck===1?"Un ejercicio lleva":stuck+" ejercicios llevan"} 3 sesiones con el mismo peso: si el RIR te sale cómodo, la app te lo sube sola; si no, es normal quedarse ahí unas semanas.`);
+  if(pz.length)next.push("Con la molestia activa, la app sigue adaptando las sesiones. Si en una semana no mejora, tu fisio.");
+  next.push("El lunes tu entrenador revisa estos datos y te dice si ajusta las series.");
+  /* Bloque: en la última semana, cómo has cambiado desde antes de empezarlo */
+  let block=null;if(blockWeekRaw(ref)>=4){const b0=monday(bkR.start), b=strengthDiff(b0,end,addDays(b0,-35),b0);if(b.up.length||b.down.length)block={n:bkR.n,up:b.up.slice(0,6),down:b.down.slice(0,3)}}
+  return {good,same,bad,next,block};
+}
+function insightsText(I){const sec=(t,a)=>a.length?[t,...a.map(x=>" · "+x)]:[];
+  return [...sec("MEJORÓ",I.good),...sec("SE MANTIENE",I.same),...sec("BAJÓ O A VIGILAR",I.bad),...(I.block?[...sec(`BLOQUE ${I.block.n}: SUBE`,I.block.up),...sec(`BLOQUE ${I.block.n}: BAJA`,I.block.down)]:[]),...sec("LO QUE VIENE",I.next)].join("\n")}
+function insightsHtml(I){
+  const box=(t,c,a)=>a.length?`<div style="border-left:4px solid ${c};background:var(--surface2);border-radius:12px;padding:10px 12px"><div style="font-weight:700;color:${c};margin-bottom:4px">${t}</div>${a.map(x=>`<div class="small" style="color:var(--text);padding:2px 0">${esc(x)}</div>`).join("")}</div>`:"";
+  const h=box("📈 Mejoró","var(--ok)",I.good)+box("➖ Se mantiene","var(--muted)",I.same)+box("📉 Bajó o hay que vigilarlo","var(--warn)",I.bad)+(I.block?box(`🏁 Bloque ${I.block.n}: lo que has subido`,"var(--ok)",I.block.up)+box(`Bloque ${I.block.n}: lo que ha bajado`,"var(--warn)",I.block.down):"")+box("🔜 Lo que viene","var(--court)",I.next);
+  return h||`<div class="small muted">Con una semana más de series apuntadas, aquí verás qué mejora y qué se estanca.</div>`}
+
+/* ============ COPIAS AUTOMÁTICAS (dentro de este iPhone) ============
+   Cada día que abres la app y cada vez que guardas una sesión se guarda una copia completa en otro almacén del iPhone
+   (IndexedDB), distinto del que usa la app. Se conservan 14. Sirven si un fallo o un despiste estropea tus datos.
+   OJO: no salen del iPhone. Si borras la app o cambias de móvil, la que vale es «Guardar copia» en Archivos o iCloud. */
+function snDB(){return new Promise((res,rej)=>{try{const r=indexedDB.open("planpadel-copias",1);r.onupgradeneeded=()=>r.result.createObjectStore("snap",{keyPath:"id"});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+async function snAll(){try{const db=await snDB();return await new Promise(res=>{const q=db.transaction("snap").objectStore("snap").getAll();q.onsuccess=()=>res((q.result||[]).sort((a,b)=>a.t<b.t?1:-1));q.onerror=()=>res([])})}catch(e){return []}}
+async function snPut(o){const db=await snDB();return new Promise((res,rej)=>{const t=db.transaction("snap","readwrite");t.objectStore("snap").put(o);t.oncomplete=res;t.onerror=()=>rej(t.error)})}
+async function snDel(ids){if(!ids.length)return;const db=await snDB();return new Promise(res=>{const t=db.transaction("snap","readwrite");ids.forEach(id=>t.objectStore("snap").delete(id));t.oncomplete=res;t.onerror=res})}
+/* why: "diaria" (una por día, se va actualizando) o un motivo puntual ("antes de restaurar", "antes de borrar") que no se pisa */
+async function snapNow(why="diaria"){
+  try{if(!S.sessions.length&&!S.sets.length&&!(S.health.workouts||[]).length&&!(S.body||[]).length)return false; /* nada que proteger */
+    const now=new Date(), id=why==="diaria"?dayKey(now):dayKey(now)+" "+why+" "+now.getTime();
+    await snPut({id,t:now.toISOString(),why,n:S.sessions.filter(s=>s.status!=="en curso").length,sets:S.sets.length,ver:APP_VERSION,data:JSON.stringify(S)});
+    const all=await snAll(), daily=all.filter(x=>x.why==="diaria"), other=all.filter(x=>x.why!=="diaria");
+    await snDel([...daily.slice(14),...other.slice(6)].map(x=>x.id));return true}catch(e){return false}}
+let SN_RESCUE=null;
+/* Al arrancar: si la app está vacía pero hay copias, te ofrece recuperar la última; si hay datos, hace la copia del día */
+async function snBoot(){try{
+  const empty=!S.sessions.length&&!S.sets.length;
+  if(empty){const all=await snAll(), best=all.find(x=>x.n>0);if(best&&!(S.snapNo===best.id)){SN_RESCUE=best;if(tab==="hoy"&&!P)render()}}
+  else await snapNow()}catch(e){}}
+function snRescueCard(){const b=SN_RESCUE;if(!b||S.sessions.length)return "";
+  return `<section class="card" style="display:flex;flex-direction:column;gap:10px;border:1px solid var(--ball)"><div class="eyebrow" style="color:var(--ball)">He encontrado una copia automática</div>
+   <div class="small" style="color:var(--text)">La app está vacía, pero en este iPhone queda una copia del <b>${new Date(b.t).toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})}</b> con <b>${b.n} sesiones</b>. ¿La recupero?</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ballbtn" style="font-size:17px;padding:12px" data-act="snap-restore" data-id="${esc(b.id)}">Recuperar</button><button class="ghostbtn small" data-act="snap-no" data-id="${esc(b.id)}">No, empezar de cero</button></div></section>`}
+async function snRestore(id){
+  const all=await snAll(), b=all.find(x=>x.id===id);if(!b){toast("No encuentro esa copia");return}
+  let d;try{d=JSON.parse(b.data);if(!d||!Array.isArray(d.sessions))throw 0}catch(e){toast("Esa copia está dañada");return}
+  if(S.sessions.length&&!confirm(`Vas a volver a como estaba la app el ${new Date(b.t).toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})} (${b.n} sesiones). Ahora tienes ${S.sessions.filter(s=>s.status!=="en curso").length}.\n\nAntes guardo una copia de lo de ahora, por si acaso. ¿Seguir?`))return;
+  await snapNow("antes de recuperar");
+  S=Object.assign({sessions:[],sets:[],health:{glucose:[],workouts:[]}},d);fixState();S.seenVersion=APP_VERSION;try{GC=null}catch(_){}COACH_C=null;SN_RESCUE=null;save();
+  $("#snaps")?.remove();render();toast("Copia recuperada");
+}
+async function openSnaps(){
+  $("#snaps")?.remove();const all=await snAll();
+  const el=document.createElement("div");el.className="sheet";el.id="snaps";
+  el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Copias automáticas">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="title" style="font-size:26px">🛟 Copias automáticas</h2><button class="iconbtn" data-act="snaps-close" aria-label="Cerrar">${ICON.x}</button></div>
+   <p class="small muted" style="margin:0">La app guarda sola una copia cada día que la abres y cada vez que cierras una sesión. Se quedan las 14 últimas, <b style="color:var(--text)">dentro de este iPhone</b>. Si borras la app o cambias de móvil, no sirven: para eso, «Guardar copia» en Archivos o iCloud.</p>
+   ${all.length?all.map(b=>`<div class="row"><div><div style="font-weight:600">${new Date(b.t).toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"})} · ${new Date(b.t).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</div><div class="small muted">${b.n} sesiones · ${b.sets} series${b.why!=="diaria"?" · "+esc(b.why):""}</div></div><button class="chip" style="background:var(--surface2);color:var(--text)" data-act="snap-restore" data-id="${esc(b.id)}">Recuperar</button></div>`).join(""):`<div class="small muted">Todavía no hay ninguna. La primera se guarda en cuanto tengas una sesión.</div>`}
+   <button class="ghostbtn small" data-act="backup">💾 Guardar copia fuera del iPhone (Archivos o iCloud)</button></div>`;
+  $("#layer").appendChild(el);
+}
+/* Enviar los registros al entrenador como archivo (hoja de compartir), sin copiar y pegar */
+async function shareExport(){
+  const g0=Date.now()-14*864e5, GB=new Map(); gArr().filter(g=>g.ms>=g0).forEach(g=>{const k=Math.floor(g.ms/9e5);if(!GB.has(k))GB.set(k,{t:new Date(g.ms).toISOString(),v:Math.round(g.v)})});
+  const txt=JSON.stringify({exportado:new Date().toISOString(),version:APP_VERSION,noches:S.nights||{},sesiones:S.sessions.filter(s=>s.status!=="en curso"),series:S.sets,salud:{...S.health,glucose:[...GB.values()],glucosaNota:"últimos 14 días, 1 lectura cada 15 min"},cuerpo:S.body||[],tests:S.tests||{},saltos:S.jumps||[],pauta:S.endo||null,molestias:S.painFu||{},mapaCuerpo:S.painLog||[],entrenador:S.coach||{},padelPrevisto:S.pad||[],competiciones:S.comps||[]});
+  try{const f=new File([txt],`plan-padel-registros-${dayKey()}.txt`,{type:"text/plain"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Registros de Plan Pádel"});toast("Enviado");return}}catch(e){if(e&&e.name==="AbortError")return}
+  exportData(); /* si el iPhone no deja compartir archivos: al portapapeles, como antes */
+}
 function renderHoy(){
   const d=today(), now=new Date(), md=isMatchDay(d), done=sessionsOn(now).find(s=>s.dayId===d.id&&(!md||s.part==="post"));
   const g=latestGlucose(), mins=g?Math.round((Date.now()-new Date(g.t))/60000):null;
@@ -1733,6 +2063,7 @@ function renderHoy(){
   $("#view").innerHTML=`<div class="stack">
    <header style="padding-top:8px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div><div class="eyebrow">${now.toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})}</div><h1 class="big">Hoy</h1></div><button class="iconbtn" data-act="settings" aria-label="Ajustes y novedades" style="font-size:20px">⚙︎</button></header>
    ${phaseBar()}
+   ${snRescueCard()}
    ${resumeCard()}
    ${needGCard()}
    ${nightCard()}
@@ -1744,6 +2075,7 @@ function renderHoy(){
    ${calStaleCard()}
    ${postCompCard()}
    ${rescheduleCard()}
+   ${coachAdjCard()}
    <section class="card hero" style="padding:20px;display:flex;flex-direction:column;gap:14px">
      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${d.kinds.map(k=>chip(k)).join("")}<span style="margin-left:auto" class="num small muted">${d.rpe?(d.rpe[0]===d.rpe[1]?"RPE "+d.rpe[0]:`RPE ${d.rpe[0]}–${d.rpe[1]}`):""}</span></div>
      <h2 class="title">${esc(d.title)}</h2>
@@ -1913,6 +2245,7 @@ function renderSemana(){
        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${ok?'<span style="color:var(--ok);font-size:22px" aria-label="Hecha">✓</span>':""}${ok?`<span class="small muted num">${(ses.length?ses:pad).reduce((a,x)=>a+(+x.minutes||0),0)}'</span>`:d.gym&&!d.done?`<span class="small muted num">≈${estimateMinutes(materialize(d,dt))}'</span>`:""}<span class="muted" aria-hidden="true" style="font-size:20px">›</span></div></div>`}).join("")}</section>
    <p class="small muted" style="margin:-6px 4px 0">Toca un día para ver sus ejercicios.</p>
    ${weekOff===0||weekOff===1?acwrCard():""}
+   ${weekOff===0?coachSignalsCard():""}
    ${padelWeekCard(m0,m1)}
    ${compsCard()}
    ${S.health.workouts.some(w=>w.src!=="manual")?`<section class="card"><div class="eyebrow" style="margin-bottom:8px">Grabado con el Apple Watch</div>${S.health.workouts.filter(w=>w.src!=="manual"&&new Date(w.start)>=m0&&new Date(w.start)<m1).map(w=>`<div class="row"><div><div style="font-weight:600">${esc(w.type)}</div><div class="small muted">${new Date(w.start).toLocaleDateString("es-ES",{weekday:"long",hour:"2-digit",minute:"2-digit"})}</div></div><div class="num" style="text-align:right"><b>${w.minutes} min</b><div class="small muted">${w.kcal?Math.round(w.kcal)+" kcal":""} ${w.hr?Math.round(w.hr)+" ppm":""}</div></div></div>`).join("")||'<p class="small muted" style="margin:0">Nada esta semana todavía.</p>'}</section>`:""}
@@ -1955,6 +2288,7 @@ function renderProgreso(){
      ${pts.some(p=>p.app)?`<div class="small muted" style="margin-top:-4px">Marcas con Marcfit y tus series en esta app${LA.bar?" (en barra, sumando los 20 kg de la barra)":""}${LA.reps?" (repeticiones hechas + las que te quedaban: tu máximo estimado)":""}.</div>`:""}
    </section>
    ${readyCard()}
+   ${bodyMapCard()}
    ${painCard()}
    ${bodyCard()}
    <section class="card"><div class="eyebrow" style="margin-bottom:6px">Tus sesiones en esta app</div>
@@ -2003,6 +2337,7 @@ function openTest(id){
    <p class="small muted" style="margin:0">${ICON.drop} Mira tu glucosa antes y ten azúcar rápido a mano.</p>
    ${h.v?`<button class="ghostbtn small" data-video="${h.v}">▶️ Ver cómo es el movimiento</button>`:""}
    ${h.watch?`<div style="display:flex;flex-direction:column;gap:8px;align-items:center;padding:12px;border-radius:14px;background:var(--surface2)"><output id="tw-out" class="num" style="font:700 44px var(--body)">0,00</output><button class="ballbtn" id="tw-btn" data-act="test-watch" style="width:100%">⏱ Empezar (cuenta de 5")</button></div>`:""}
+   ${t.u==="s"?`<button class="ghostbtn small" data-act="test-video" data-id="${id}">🎥 Medirlo con un vídeo a cámara lenta (más fiable)</button>`:""}
    <div class="field"><label for="t-${id}">Tu resultado (${t.u})</label><input id="t-${id}" inputmode="decimal" placeholder="${t.u}"></div>
    <button class="ballbtn" data-act="test-save" data-id="${id}">Guardar resultado</button></div>`;
   $("#layer").appendChild(el);
@@ -2176,7 +2511,8 @@ function restore(file){
   r.onload=()=>{try{const d=JSON.parse(r.result);if(d.app!=="plan-padel"||!d.datos||!Array.isArray(d.datos.sessions))throw 0;
     const f=d.fecha||d.exportado||d.date, fd=f?new Date(f).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"}):"sin fecha";
     if(!confirm(`Esta copia es del ${fd} y tiene ${d.datos.sessions.length} sesiones. Ahora tienes ${S.sessions.length}.\n\nSi la restauras, se sustituye todo lo que hay en la app. ¿Seguir?`))return;
-    S=Object.assign({sessions:[],sets:[],health:{glucose:[],workouts:[]}},d.datos);fixState();delete S.calSig;delete S.calOn;delete S.calPend;GC=null;save(); /* el calendario se vuelve a pasar desde este iPhone */toast("Copia restaurada");render()}catch(e){toast("Ese archivo no es una copia de Plan Pádel")}};
+    snapNow("antes de restaurar");
+    S=Object.assign({sessions:[],sets:[],health:{glucose:[],workouts:[]}},d.datos);fixState();COACH_C=null;delete S.calSig;delete S.calOn;delete S.calPend;GC=null;save(); /* el calendario se vuelve a pasar desde este iPhone */toast("Copia restaurada");render()}catch(e){toast("Ese archivo no es una copia de Plan Pádel")}};
   r.readAsText(file);
 }
 function lineChart(pts,o={}){
@@ -2204,6 +2540,12 @@ function buildSteps(day){const st=[];day.blocks.forEach(b=>{const rounds=Math.ma
 /* Rellena la serie: dentro de la sesión, igual que la serie anterior; en una sesión nueva,
    el peso de la última vez ajustado por el RIR que apuntaste (progresión automática). */
 function prefill(step){
+  const v=prefillRaw(step), e=step.e, last=S.sets.filter(s=>s.ex===e.id).at(-1);
+  if(P&&P.day&&P.day.adj<0&&P.hint&&P.hint.t==="up"&&!P.hint.live&&/^Subo/.test(P.hint.txt)&&last&&last.sid!==P.sid&&last.kg!=null&&v.kg>last.kg){
+    const top=Math.max(...S.sets.filter(s=>s.ex===e.id&&s.sid===last.sid).map(s=>+s.kg||0));v.kg=top;P.hint={t:"same",txt:"Semana de ajuste: mantengo el peso de la última vez. Subirá cuando llegues más fresco."}}
+  return v;
+}
+function prefillRaw(step){
   const e=step.e, mine=S.sets.filter(s=>s.ex===e.id), last=mine.at(-1);
   const v=Object.assign({},e.defaults); P&&(P.hint=null);
   if(!last)return v;
@@ -2377,11 +2719,12 @@ function weekSummaryText(now=new Date()){
 function openWeekSummary(){
   const now=new Date(), ref=(now.getDay()+6)%7===0?addDays(now,-1):now; /* el lunes, la semana que acaba de terminar */
   $("#wsum")?.remove();const el=document.createElement("div");el.className="sheet";el.id="wsum";
-  const L=weekSummaryText(ref).split("\n");
+  const L=weekSummaryText(ref).split("\n");let I=null;try{I=weekInsights(ref)}catch(_){}
   el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Resumen de la semana"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="title" style="font-size:26px">📊 ${esc(L[0])}</h2><button class="iconbtn" data-act="wsum-close" aria-label="Cerrar">${ICON.x}</button></div>
+   ${I?`<div style="display:flex;flex-direction:column;gap:10px">${insightsHtml(I)}</div><div class="eyebrow" style="margin-top:4px">Los datos de la semana</div>`:""}
    <div style="display:flex;flex-direction:column;gap:10px">${L.slice(1).map(x=>`<div style="background:var(--surface2);border-radius:12px;padding:10px 12px" class="small">${esc(x)}</div>`).join("")}</div>
    <button class="ballbtn" data-act="wsum-copy">📋 Copiar el resumen</button></div>`;
-  el.dataset.txt=L.join("\n");$("#layer").appendChild(el);
+  el.dataset.txt=L.join("\n")+(I?"\n\n"+insightsText(I):"");$("#layer").appendChild(el);
 }
 function weekSumCard(){
   const now=new Date(), wd=(now.getDay()+6)%7+1;
@@ -2476,6 +2819,7 @@ function drawPre(){
    </div>
    <div style="margin:-6px 0 14px">${endoBox("gym")}</div>
    ${lastNoteHtml()}
+   ${P.day.adj?`<div class="card" style="padding:12px 16px;margin:0 0 14px;border:1px solid var(--court)"><div class="small" style="color:var(--text)"><b style="color:var(--court)">Ajuste de tu entrenador:</b> ${P.day.adj<0?"hoy, 1 serie menos en los ejercicios largos y sin subir pesos.":"hoy, 1 serie más en el ejercicio principal."} Lo cambias en Hoy.</div></div>`:""}
    ${readinessBlock()}
    <p class="small muted" style="margin:0 0 6px;text-align:center">Sin la glucosa no se puede empezar. La encuesta sí es opcional.</p>
    </div>
@@ -2490,7 +2834,7 @@ function go(){
   P.sid="s"+P.start;
   const rr=readiness(P.rd||{});
   S.sessions.push({id:P.sid,dayId:P.day.id,part:P.day.part||null,title:P.day.title,start:new Date(P.start).toISOString(),minutes:0,rpe:0,status:"en curso",short:!!P.day.short,mid:!!P.day.mid,fin:!!P.day.fin,extra:!!P.day.extra,pista:!!P.day.pista,gBefore:gv,gTrend:P.gTrend||null,ready:rr?{...P.rd,sc:Math.round(rr.sc*10)/10,lvl:rr.lvl}:null,
-    mo:(()=>{const o=dayOpts();return {matchSoon:o.matchSoon,matchLater:o.matchLater,compete:effCompete(),inj:effInj()?injAvoid():null}})(),bl:P.day.blocks.map(b=>b.id)}); /* para retomarla igual */
+    mo:(()=>{const o=dayOpts();return {matchSoon:o.matchSoon,matchLater:o.matchLater,compete:effCompete(),inj:effInj()?injAvoid():null,adj:P.day.adj||0}})(),bl:P.day.blocks.map(b=>b.id)}); /* para retomarla igual */
   save(); P.lastTap=performance.now(); drawPlayer(); /* un doble toque en «Empezar» no apunta la primera serie */
   P.timer=setInterval(tick,250);
   audioUnlock(); keepAwake();
@@ -2673,7 +3017,7 @@ function laterSet(){
 /* ¿Qué cambia en cada versión? Comparación real de la sesión de hoy: minutos, series, ejercicios y lo que se quita */
 function versionStats(){
   const base=todayBase();if(!GYM_IDS.includes(base.id))return null;
-  const o={...dayOpts(),compete:effCompete(),inj:effInj()?injAvoid():null};
+  const o={...dayOpts(),compete:effCompete(),inj:effInj()?injAvoid():null,adj:effAdj()};
   const mk=(sh,md)=>{const d=materialize(base,new Date(),{...o,short:sh,mid:md});const ex=d.blocks.flatMap(b=>b.ex);return {d,min:estimateMinutes(d),series:ex.reduce((a,e)=>a+e.sets,0),n:ex.length,names:ex.map(e=>e.name),ids:new Set(ex.map(e=>e.id)),sets:Object.fromEntries(ex.map(e=>[e.id,e.sets]))}};
   const F=mk(false,false),M=mk(false,true),S0=mk(true,false);
   const lost=v=>F.d.blocks.flatMap(b=>b.ex).filter(e=>!v.ids.has(e.id)&&!/Calentamiento|Movilidad|bici/i.test(e.name)).map(e=>e.name);
@@ -3071,7 +3415,7 @@ function saveSession(){
   }
   if(okG(gb))s.gBefore=gb;
   Object.assign(s,{fuel:$("[data-act=fuel]")?fuelOut():null,minutes:mins,rpe:F.rpe,status:$("#f-partial").checked?"parcial":"completa",reason:$("#f-partial").checked?F.reason:null,gAfter:okG(gl)?gl:null,note:$("#f-note").value.trim(),knee:+$("#f-knee").value,pain:Object.keys(F.pain).length?{...F.pain}:null});
-  save(); const sm=sessionSummary(s); closePlayer(); render(); showSummary(sm); setTimeout(()=>checkBadges(),4200);
+  save(); snapNow(); const sm=sessionSummary(s); closePlayer(); render(); showSummary(sm); setTimeout(()=>checkBadges(),4200);
   if(s.knee>=4)toast("Rodilla con molestia: mañana sin saltos y, si sigue, consúltalo con tu fisio.");
   else{const z=PAINZ.find(z=>s.pain&&s.pain[z.k]>=4);if(z)toast(`${z.n} con molestia: ${z.tip}`)}
 }
@@ -3262,7 +3606,7 @@ function glucoseCard(){
    Altura = g·t²/8, con t = tiempo de vuelo (despegue → aterrizaje). Es el método de My Jump, validado en estudios.
    Un cambio real son ≥2 cm; un salto un 5-10 % por debajo de tu media indica piernas sin recuperar. */
 const JF=[{f:8,n:"Cámara lenta (240)"},{f:4,n:"Cámara lenta (120)"},{f:1,n:"Vídeo normal"}];
-let JV={f:8,url:null,t0:null,t1:null};
+let JV={f:8,url:null,t0:null,t1:null,mode:"salto",test:null,roi:null,busy:false};
 const jumpCm=t=>Math.round(9.81*t*t/8*1000)/10;
 function jumpDays(){
   const g={};(S.jumps||[]).forEach(j=>{const k=localKey(new Date(j.d));(g[k]=g[k]||[]).push(j.cm)});
@@ -3282,12 +3626,20 @@ function jumpTodayHtml(){
   const all=(S.jumps||[]).filter(j=>localKey(new Date(j.d))===t.k).map(j=>fmtNum(j.cm));
   return `<p class="small" style="margin:0">Hoy: <b>${all.join(" · ")} cm</b>${t.n>1?` → cuenta la media de los 2 mejores: <b>${fmtNum(t.v)} cm</b>`:""}. ${t.n<3?`Haz ${3-t.n} más con 30 s de pausa.`:"Listo por hoy."}</p>`;
 }
-function openJump(){
+function openJump(mode="salto",test=null){
   document.querySelector("#jump")?.remove();
+  const T=mode==="tiempo"?BTESTS.find(x=>x.id===test):null;if(mode==="tiempo"&&!T)return;
+  if(JV.url){URL.revokeObjectURL(JV.url);JV.url=null}Object.assign(JV,{mode,test,roi:null,t0:null,t1:null,busy:false});
+  const tm=mode==="tiempo";
   const el=document.createElement("div");el.className="sheet";el.id="jump";
   el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Medir el salto">
-   <div style="display:flex;justify-content:space-between;align-items:center"><h2 class="title" style="font-size:28px">📏 Tu salto</h2><button class="iconbtn" data-act="jump-close" aria-label="Cerrar">${ICON.x}</button></div>
-   <details class="small" style="color:var(--text)"><summary style="font-weight:600;cursor:pointer">Cómo grabarlo (léelo la primera vez)</summary>
+   <div style="display:flex;justify-content:space-between;align-items:center"><h2 class="title" style="font-size:28px">${tm?"⏱ "+esc(T.n):"📏 Tu salto"}</h2><button class="iconbtn" data-act="jump-close" aria-label="Cerrar">${ICON.x}</button></div>
+   ${tm?`<details class="small" style="color:var(--text)" open><summary style="font-weight:600;cursor:pointer">Cómo medirlo con un vídeo</summary>
+    <ol style="margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px">
+     <li>Graba con la app <b>Cámara</b> en modo <b>Cámara lenta</b>, con el móvil apoyado y quieto, de lado, de forma que se vean la salida y la llegada.</li>
+     <li>Aquí eliges el vídeo y marcas dos fotogramas: el <b>primer movimiento</b> de la salida y el momento en que <b>cruzas la marca de llegada</b>.</li>
+     <li>Es más fiable que el cronómetro a mano: no depende de tu reacción al pulsar.</li></ol></details>`:""}
+   <details class="small" style="color:var(--text);${tm?"display:none":""}"><summary style="font-weight:600;cursor:pointer">Cómo grabarlo (léelo la primera vez)</summary>
     <ol style="margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px">
      <li>Graba con la app <b>Cámara</b> del iPhone en modo <b>Cámara lenta</b> (no desde aquí). Apoya el móvil en el suelo o en un banco, a 2-3 m, que se vean bien tus pies. Empieza a grabar 2-3 segundos antes de saltar y para 2-3 segundos después: así el salto cae en la parte lenta.</li>
      <li>Manos en la cintura. Bajas rápido a media sentadilla y saltas lo más alto que puedas.</li>
@@ -3298,26 +3650,28 @@ function openJump(){
    <div><div class="small muted" style="font-weight:600;margin-bottom:6px">¿Cómo lo grabaste?</div>
     <div class="chips">${JF.map(x=>`<button class="chip" data-act="jf" data-f="${x.f}" style="${x.f===JV.f?"background:var(--ball);color:var(--ballInk)":"background:var(--surface2);color:var(--muted)"}">${x.n}</button>`).join("")}</div>
     <p class="small muted" style="margin:6px 0 0">La cámara lenta del iPhone graba a 240 por defecto (Ajustes → Cámara → Grabar a cámara lenta).</p></div>
-   <label class="ghostbtn" style="text-align:center;cursor:pointer">🎥 Elegir el vídeo del salto<input type="file" id="jump-file" accept="video/*" hidden></label>
+   <label class="ghostbtn" style="text-align:center;cursor:pointer">🎥 Elegir el vídeo${tm?"":" del salto"}<input type="file" id="jump-file" accept="video/*" hidden></label>
    <div id="jump-ed" style="display:none;flex-direction:column;gap:10px">
-     <video id="jv" playsinline muted preload="auto" style="width:100%;max-height:46dvh;border-radius:16px;background:#000"></video>
+     <div id="jv-wrap" style="position:relative;line-height:0"><video id="jv" playsinline muted preload="auto" style="width:100%;max-height:46dvh;border-radius:16px;background:#000"></video><i id="jv-roi" style="display:none;position:absolute;border:2px solid var(--ball);border-radius:8px;box-shadow:0 0 0 2000px rgba(0,0,0,.25);pointer-events:none"></i></div>
+     ${tm?"":`<div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:14px;background:var(--surface2)"><div class="small" style="color:var(--text)"><b>✨ Que lo detecte la app:</b> con el vídeo en un momento en que estás de pie y quieto, <b>toca tus pies en la imagen</b> y pulsa el botón.</div>
+       <button class="ghostbtn small" id="jv-auto" data-act="jv-auto" disabled style="opacity:.5;border-color:var(--ball);color:var(--ball)">Detectar despegue y aterrizaje</button><div id="jv-auto-msg" class="small muted"></div></div>`}
      <input type="range" id="jv-r" min="0" max="1000" value="0" aria-label="Mover el vídeo" style="width:100%">
      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${[[-10,"◀◀"],[-1,"◀ 1"],[1,"1 ▶"],[10,"▶▶"]].map(([s,n])=>`<button class="ghostbtn small" data-act="jv-step" data-s="${s}" aria-label="Mover ${s} fotogramas">${n}</button>`).join("")}</div>
-     <p class="small muted" style="margin:0">Busca con la barra y afina con ◀ 1 ▶ fotograma a fotograma.</p>
+     <p class="small muted" style="margin:0">${tm?"Busca con la barra y afina con ◀ 1 ▶ fotograma a fotograma.":"O a mano: busca con la barra y afina con ◀ 1 ▶ fotograma a fotograma."}</p>
      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
        <button class="ghostbtn small" data-act="jv-mark" data-m="t0" id="jv-t0">① Despegue<br><span class="muted">último fotograma con los pies en el suelo</span></button>
        <button class="ghostbtn small" data-act="jv-mark" data-m="t1" id="jv-t1">② Aterrizaje<br><span class="muted">primer fotograma que toca el suelo</span></button></div>
      <div id="jv-res" class="small" style="font-weight:600"></div>
-     <button class="ballbtn" data-act="jump-save" id="jv-save" disabled style="opacity:.5">Guardar este salto</button>
+     <button class="ballbtn" data-act="jump-save" id="jv-save" disabled style="opacity:.5">${tm?"Guardar este tiempo":"Guardar este salto"}</button>
    </div>
-   <div class="field"><label for="jump-man">¿Lo mediste con otra app? Escribe los cm</label><div style="display:flex;gap:8px;align-items:center"><input id="jump-man" inputmode="decimal" placeholder="—"><button class="chip" style="background:var(--court);color:var(--ink)" data-act="jump-man-save">Guardar</button></div></div>
-   <div id="jump-today">${jumpTodayHtml()}</div></div>`;
+   ${tm?`<p class="small muted" style="margin:0">El vídeo no se guarda ni sale del iPhone: solo se usa para medir.</p>`:`<div class="field"><label for="jump-man">¿Lo mediste con otra app? Escribe los cm</label><div style="display:flex;gap:8px;align-items:center"><input id="jump-man" inputmode="decimal" placeholder="—"><button class="chip" style="background:var(--court);color:var(--ink)" data-act="jump-man-save">Guardar</button></div></div>
+   <div id="jump-today">${jumpTodayHtml()}</div>`}</div>`;
   $("#layer").appendChild(el);
 }
 function jumpFps(){return JV.f>1?30:60}
 function jumpLoad(file){
   if(JV.url)URL.revokeObjectURL(JV.url);
-  JV.url=URL.createObjectURL(file);JV.t0=JV.t1=null;
+  JV.url=URL.createObjectURL(file);JV.t0=JV.t1=null;JV.roi=null;JV.busy=false;{const r=$("#jv-roi");if(r)r.style.display="none";const b=$("#jv-auto");if(b){b.disabled=true;b.style.opacity=.5}const m=$("#jv-auto-msg");if(m)m.textContent=""}
   const v=$("#jv");$("#jump-ed").style.display="flex";
   v.onseeked=jumpPaint;v.src=JV.url;v.load();
   v.addEventListener("loadedmetadata",()=>{v.currentTime=Math.min(0.05,v.duration/2);jumpPaint()},{once:true});
@@ -3326,14 +3680,16 @@ function jumpPaint(){
   const v=$("#jv");if(!v)return;
   if(isFinite(v.duration)&&v.duration>0)$("#jv-r").value=Math.round(v.currentTime/v.duration*1000);
   const f=t=>t==null?"—":t.toFixed(2).replace(".",",")+" s";
-  $("#jv-t0").innerHTML=`① Despegue<br><span class="${JV.t0!=null?"":"muted"}">${JV.t0!=null?"marcado en "+f(JV.t0):"último fotograma con los pies en el suelo"}</span>`;
-  $("#jv-t1").innerHTML=`② Aterrizaje<br><span class="${JV.t1!=null?"":"muted"}">${JV.t1!=null?"marcado en "+f(JV.t1):"primer fotograma que toca el suelo"}</span>`;
+  const tm=JV.mode==="tiempo";
+  $("#jv-t0").innerHTML=`① ${tm?"Salida":"Despegue"}<br><span class="${JV.t0!=null?"":"muted"}">${JV.t0!=null?"marcado en "+f(JV.t0):tm?"primer fotograma en que te mueves":"último fotograma con los pies en el suelo"}</span>`;
+  $("#jv-t1").innerHTML=`② ${tm?"Llegada":"Aterrizaje"}<br><span class="${JV.t1!=null?"":"muted"}">${JV.t1!=null?"marcado en "+f(JV.t1):tm?"fotograma en que cruzas la marca":"primer fotograma que toca el suelo"}</span>`;
   const r=jumpResult(), b=$("#jv-save");
   $("#jv-res").innerHTML=r?r.html:"";b.disabled=!r||!r.ok;b.style.opacity=r&&r.ok?1:.5;
 }
 function jumpResult(){
   if(JV.t0==null||JV.t1==null)return null;
-  const dv=JV.t1-JV.t0;if(dv<=0)return {ok:false,html:'<span style="color:var(--heart)">El aterrizaje tiene que ir después del despegue.</span>'};
+  const dv=JV.t1-JV.t0;if(dv<=0)return {ok:false,html:`<span style="color:var(--heart)">${JV.mode==="tiempo"?"La llegada tiene que ir después de la salida.":"El aterrizaje tiene que ir después del despegue."}</span>`};
+  if(JV.mode==="tiempo"){const s=Math.round(dv/JV.f*100)/100,tx=s.toFixed(2).replace(".",",");return s>=0.3&&s<=90?{ok:true,s,html:`Tiempo: <span style="color:var(--ball);font-size:22px">${tx} s</span>`}:{ok:false,html:`<span style="color:var(--warn)">Salen ${tx} s, que no cuadra. Revisa cómo lo grabaste (arriba) y los dos fotogramas.</span>`}}
   const t=dv/JV.f, cm=jumpCm(t);
   if(cm>=12&&cm<=85)return {ok:true,cm,html:`Vuelo ${Math.round(t*1000)} ms → <span style="color:var(--ball);font-size:22px">${fmtNum(cm)} cm</span>`};
   const alt=JF.filter(x=>x.f!==JV.f).map(x=>({...x,cm:jumpCm(dv/x.f)})).find(x=>x.cm>=12&&x.cm<=85);
@@ -3368,6 +3724,60 @@ function jumpCard(){
     <button class="ghostbtn small" data-act="jump-open">📏 Medir el salto</button></section>`;
 }
 
+
+/* ============ MEDIR CON LA CÁMARA: detección automática del salto y tiempos de los tests por vídeo ============
+   Todo se calcula en el iPhone, fotograma a fotograma. El vídeo no se guarda ni se envía a ningún sitio. */
+function jvContentRect(v){const W=v.clientWidth,H=v.clientHeight,vw=v.videoWidth||W,vh=v.videoHeight||H,sc=Math.min(W/vw,H/vh),w=vw*sc,h=vh*sc;return {x:(W-w)/2,y:(H-h)/2,w,h}}
+/* Tocar los pies en la imagen: marca la zona que la app va a vigilar */
+function jvTap(ev){
+  const v=$("#jv");if(!v||!JV.url||JV.mode!=="salto"||JV.busy)return;
+  const r=v.getBoundingClientRect(), c=jvContentRect(v), x=(ev.clientX-r.left-c.x)/c.w, y=(ev.clientY-r.top-c.y)/c.h;
+  if(!(x>=0&&x<=1&&y>=0&&y<=1))return;
+  JV.roi={x,y,t:v.currentTime};const bw=0.30,bh=0.09,box=$("#jv-roi");
+  if(box){Object.assign(box.style,{display:"block",left:(c.x+(Math.max(0,Math.min(1-bw,x-bw/2)))*c.w)+"px",top:(c.y+(Math.max(0,Math.min(1-bh,y-bh*0.6)))*c.h)+"px",width:bw*c.w+"px",height:bh*c.h+"px"})}
+  const b=$("#jv-auto");if(b){b.disabled=false;b.style.opacity=1}const m=$("#jv-auto-msg");if(m)m.textContent="Zona de los pies marcada. Si no estás de pie y quieto en este fotograma, mueve el vídeo y vuelve a tocar.";
+}
+const jvSeek=(v,t)=>new Promise(res=>{let done=false;const fin=()=>{if(done)return;done=true;v.removeEventListener("seeked",fin);res()};v.addEventListener("seeked",fin);try{v.currentTime=Math.max(0,Math.min(v.duration-0.001,t))}catch(e){}setTimeout(fin,2000)});
+/* Busca el vuelo: el tramo en que los pies dejan de estar en la zona marcada, entre dos tramos en que sí están */
+async function jumpDetect(v,roi,f,fps,onProg){
+  const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh||!isFinite(v.duration))return null;
+  const cw=160,chh=Math.max(40,Math.round(cw*vh/vw)),cv=document.createElement("canvas");cv.width=cw;cv.height=chh;const cx=cv.getContext("2d",{willReadFrequently:true});
+  const bw=0.30,bh=0.09,rx=Math.round(Math.max(0,Math.min(1-bw,roi.x-bw/2))*cw),ry=Math.round(Math.max(0,Math.min(1-bh,roi.y-bh*0.6))*chh),rw=Math.max(8,Math.round(bw*cw)),rh=Math.max(5,Math.round(bh*chh));
+  const feat=()=>{cx.drawImage(v,0,0,cw,chh);const d=cx.getImageData(rx,ry,rw,rh).data,n=rw*rh,o=new Float32Array(n);let m=0;for(let i=0;i<n;i++){o[i]=0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2];m+=o[i]}m/=n;for(let i=0;i<n;i++)o[i]-=m;return o};
+  const dist=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=Math.abs(a[i]-b[i]);return s/a.length};
+  const dt=1/fps,N=Math.floor(v.duration/dt);if(N<6)return null;
+  let cs=f>1?4:1;if(N/cs>240)cs=Math.ceil(N/240);
+  await jvSeek(v,roi.t);const A=feat();
+  const idx=[];for(let i=0;i<N;i+=cs)idx.push(i);
+  const F=[];for(let k=0;k<idx.length;k++){if(!JV.busy)return null;await jvSeek(v,idx[k]*dt);F.push(feat());if(onProg&&k%6===0)onProg(k/idx.length*0.85)}
+  const D=F.map(x=>dist(x,A)),mx=Math.max(...D);if(!(mx>3))return {err:"No veo cambios en la zona de los pies. ¿Has tocado justo donde pisas?"};
+  const B=F[D.indexOf(mx)],air=F.map((x,k)=>D[k]>mx*0.25&&dist(x,B)<D[k]);
+  /* tramos «sin pies» rodeados de «con pies», con una duración que cuadre con un salto */
+  const runs=[];for(let k=0;k<air.length;k++){if(!air[k])continue;let e=k;while(e+1<air.length&&air[e+1])e++;if(k>0&&e<air.length-1){const sec=(e-k+1)*cs*dt/f,cm=jumpCm(sec);if(cm>=8&&cm<=95)runs.push({a:k,e,sc:D.slice(k,e+1).reduce((x,y)=>x+y,0)/(e-k+1)})}k=e}
+  if(!runs.length)return {err:"No encuentro un salto claro en el vídeo. Prueba a tocar los pies otra vez o márcalo a mano."};
+  const run=runs.sort((x,y)=>y.sc-x.sc)[0];
+  /* afinar los dos bordes fotograma a fotograma */
+  const isAir=async i=>{await jvSeek(v,i*dt);const x=feat(),d=dist(x,A);return d>mx*0.25&&dist(x,B)<d};
+  let fa=idx[run.a];for(let i=idx[run.a]-1;i>idx[run.a-1];i--){if(!JV.busy)return null;if(await isAir(i))fa=i;else break}
+  if(onProg)onProg(0.93);
+  let fl=idx[run.e+1];for(let i=idx[run.e]+1;i<idx[run.e+1];i++){if(!JV.busy)return null;if(!(await isAir(i))){fl=i;break}}
+  return {t0:Math.max(0,(fa-1)*dt),t1:fl*dt};
+}
+async function jumpAuto(){
+  const v=$("#jv"),msg=$("#jv-auto-msg"),b=$("#jv-auto");if(!v||!JV.roi||JV.busy)return;
+  JV.busy=true;if(b){b.disabled=true;b.style.opacity=.5}v.pause();
+  let r=null;try{r=await jumpDetect(v,JV.roi,JV.f,jumpFps(),p=>{if(msg)msg.textContent=`Analizando el vídeo… ${Math.round(p*100)} %`})}catch(e){r={err:"No he podido analizar este vídeo. Márcalo a mano."}}
+  const was=JV.busy;JV.busy=false;if(b){b.disabled=false;b.style.opacity=1}if(!was||!$("#jv"))return;
+  if(!r||r.err){if(msg)msg.innerHTML=`<span style="color:var(--warn)">${esc(r&&r.err||"No he podido analizarlo. Márcalo a mano.")}</span>`;return}
+  JV.t0=r.t0;JV.t1=r.t1;await jvSeek(v,r.t0);jumpPaint();
+  const res=jumpResult();if(msg)msg.innerHTML=res&&res.ok?`<span style="color:var(--ok)">Detectado. <b>Compruébalo</b>: estás en el despegue (①). Con ◀ 1 ▶ mira que los pies aún tocan; en el aterrizaje (②), que ya tocan. Si algo no cuadra, márcalo a mano.</span>`:`<span style="color:var(--warn)">He marcado dos fotogramas, pero el resultado no cuadra. Revísalos a mano.</span>`;
+}
+/* Tiempo de un test medido en vídeo */
+function testVideoSave(s){
+  const id=JV.test;if(!id)return;S.tests=S.tests||{};(S.tests[id]=S.tests[id]||[]).push({d:new Date().toISOString(),v:s,src:"video"});save();
+  if(JV.url){URL.revokeObjectURL(JV.url);JV.url=null}$("#jump")?.remove();testClose();toast(`Test guardado: ${s.toFixed(2).replace(".",",")} s`);render();checkBadges();
+}
+document.addEventListener("click",e=>{const w=e.target.closest&&e.target.closest("#jv-wrap");if(w)jvTap(e)});
 /* ============ DIARIO DE PARTIDO: lo que pasa en pista manda sobre el gimnasio ============ */
 const FAILS=[
  {k:"paso",n:"Primer paso / llegar a la red",r:"Lo trabajan la A (salidas laterales y sprint en rampa) y la D (reacción). Si se repite, subo una serie de salidas."},
@@ -3589,12 +3999,19 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.09a";
+const APP_VERSION="2026.12.09b";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🧠","Entrenador que se ajusta solo: cada lunes mira tus últimos 10 días (esfuerzo, repeticiones en reserva, cómo llegas, sesiones a medias, molestias, carga y salto). Si vas pasado, quita 1 serie de los ejercicios largos y no sube pesos; si vas sobrado, te propone 1 serie más. Te explica por qué y lo puedes rechazar. En Semana ves todo lo que mira.","2026.12.09b"],
+ ["🧍","Mapa del cuerpo en Progreso (y desde «Me ha pasado algo»): tocas la zona, apuntas de 0 a 10 y ves cuándo empezó, cómo evoluciona y qué ejercicios te cambia. Con 4 o más la app adapta las sesiones; tú decides.","2026.12.09b"],
+ ["📄","Informe para el fisio: una hoja con tus molestias, la carga de 8 semanas y las últimas sesiones, lista para guardar en PDF. Sin datos de glucosa.","2026.12.09b"],
+ ["📊","El resumen de la semana ahora te dice qué mejoró, qué se mantiene, qué bajó y qué viene. En la última semana de cada bloque, también lo que has subido en el bloque.","2026.12.09b"],
+ ["🛟","Copias automáticas: la app guarda sola una copia cada día y al cerrar cada sesión (14 días, dentro del iPhone). En Ajustes puedes volver a un día anterior. Para cambiar de móvil sigue haciendo falta «Guardar copia».","2026.12.09b"],
+ ["📤","Ajustes → «Enviar mis registros a tu entrenador»: se comparten como archivo, sin copiar y pegar.","2026.12.09b"],
+ ["🎥","Salto con cámara: tocas tus pies en el vídeo y la app busca sola el despegue y el aterrizaje (luego lo compruebas). Y los tests de tiempo se pueden medir con un vídeo a cámara lenta.","2026.12.09b"],
  ["✨","Pantalla de sesión nueva: arriba ves el bloque y una barra que se llena por bloques; abajo, una barra con todo a mano (vídeo, nota, corregir, luego, «hoy no» y gel) y el botón grande te dice qué viene después.","2026.12.09a"],
  ["🎨","Diseño renovado en toda la app: más profundidad, pestañas flotantes y botones más claros. Todo funciona igual que antes.","2026.12.09a"],
- ["🛡️","Por dentro: cada versión pasa ahora 16 pruebas automáticas antes de publicarse (sesiones enteras, reparto de la semana, molestias, copia de seguridad…). Si una falla, no se publica.","2026.12.09a"],
+ ["🛡️","Por dentro: cada versión pasa ahora 25 pruebas automáticas antes de publicarse (sesiones enteras, reparto de la semana, molestias, copia de seguridad…). Si una falla, no se publica.","2026.12.09a"],
  ["🩹","Molestia activa: si marcas 4 o más en una zona, Hoy te lo recuerda y adapta la sesión quitando lo que carga esa zona. Con «Prefiero hacerla completa igualmente» decides tú. Y «Ya no me molesta» lo quita.","2026.12.08a"],
  ["✏️","En Progreso, «✏️ Corregir» en cada sesión: borra series que apuntaste sin hacer y apunta una molestia.","2026.12.08a"],
  ["🌙","«Después de tu sesión»: cómo acabó la glucosa y, si entrenaste por la tarde, el recordatorio de mirártela antes de acostarte.","2026.12.08a"],
@@ -3732,7 +4149,8 @@ function openSettings(){
      <span class="small muted">Puede pausar la música que tengas puesta mientras dura la sesión. ${"audioSession" in navigator?"":"Este iPhone no lo permite (hace falta iOS 17 o posterior)."}</span>
      <button class="ghostbtn small" data-act="beep-test">Probar el pitido</button></div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghostbtn small" data-act="backup">💾 Guardar copia</button><label class="ghostbtn small" style="text-align:center;cursor:pointer">Restaurar copia<input type="file" id="restore" accept="application/json,.json" hidden></label></div><p class="small muted" style="margin:0">Las fotos de progreso no van en la copia: se quedan solo en este iPhone.</p>
-   <button class="ghostbtn small" data-act="export">Copiar mis registros para tu entrenador</button>
+   <button class="ghostbtn small" data-act="snaps">🛟 Copias automáticas de este iPhone (14 días)</button>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghostbtn small" data-act="export-share">📤 Enviar mis registros a tu entrenador</button><button class="ghostbtn small" data-act="export">📋 Copiarlos</button></div>
    <div class="small muted">Tus datos viven solo en este iPhone (${used} KB). Nadie más los ve. Versión ${APP_VERSION}.</div>
    <button class="ghostbtn small" style="color:var(--heart)" data-act="wipe">Borrar todos mis datos</button></div>`;
   $("#layer").appendChild(el);
@@ -3787,6 +4205,11 @@ document.addEventListener("click",e=>{
     case "imp-paste":(async()=>{try{const txt=await navigator.clipboard.readText();if(!txt){$("#imp-err").textContent="El portapapeles está vacío: ejecuta antes el atajo.";return}const err=importHealth(txt);if(err){$("#imp-err").textContent=err}else{$("#imp")?.remove();render()}}catch(e){$("#imp-err").textContent="El iPhone no ha dejado leer el portapapeles. Abre «Si el botón no funciona» y pégalo a mano."}})();break;
     case "imp-go":{const err=importHealth($("#imp-txt").value);if(err){$("#imp-err").textContent=err}else{$("#imp").remove();render()}break}
     case "export":exportData();break;
+    case "export-share":shareExport();break;
+    case "snaps":openSnaps();break;
+    case "snaps-close":$("#snaps")?.remove();break;
+    case "snap-restore":snRestore(t.dataset.id);break;
+    case "snap-no":S.snapNo=t.dataset.id;SN_RESCUE=null;save();render();break;
     case "backup":backup();break;
     case "body-save":{const r={d:new Date().toISOString(),src:"manual"};let ok=false,bad=false;BODYM.forEach(m=>{const v=$("#b-"+m.id).value.trim().replace(",",".");if(v){if(isFinite(+v)&&+v>0){r[m.id]=+v;ok=true}else bad=true}});
       if(bad||!ok){toast("Escribe al menos un número");break}if(r.fat!=null&&r.fat>60){toast("La grasa va en %, por ejemplo 23,5");break}
@@ -3848,7 +4271,7 @@ document.addEventListener("click",e=>{
     case "whatsnew":$("#settings")?.remove();openWhatsNew();break;
     case "whatsnew-all":openWhatsNew(true);break;
     case "whatsnew-ok":S.seenVersion=APP_VERSION;save();$("#whatsnew")?.remove();break;
-    case "wipe":if(confirm("¿Borrar TODOS tus registros de este iPhone? Guarda antes una copia: no se puede deshacer.")&&confirm("¿Seguro? Se borrarán sesiones, series, pesajes, glucosa, pádel y fotos de progreso.")){S={sessions:[],sets:[],health:{glucose:[],workouts:[]},seenVersion:APP_VERSION};GC=null;save();phAll().then(ps=>ps.length&&phDel(ps.map(p=>p.id))).then(()=>{PH=[]}).catch(()=>{}); /* también las fotos */$("#settings")?.remove();render();toast("Datos borrados")}break;
+    case "wipe":if(confirm("¿Borrar TODOS tus registros de este iPhone? Guarda antes una copia: no se puede deshacer.")&&confirm("¿Seguro? Se borrarán sesiones, series, pesajes, glucosa, pádel y fotos de progreso.")){S={sessions:[],sets:[],health:{glucose:[],workouts:[]},seenVersion:APP_VERSION};GC=null;COACH_C=null;SN_RESCUE=null;save();snAll().then(a=>snDel(a.map(x=>x.id))).catch(()=>{}); /* borrar todo es borrar también las copias automáticas */phAll().then(ps=>ps.length&&phDel(ps.map(p=>p.id))).then(()=>{PH=[]}).catch(()=>{}); /* también las fotos */$("#settings")?.remove();render();toast("Datos borrados")}break;
     case "resume":resumeSession(false);break;
     case "resume-finish":resumeSession(true);break;
     case "resume-discard":{const s=openSession();if(s&&confirm("¿Descartar esta sesión y sus series?")){S.sessions=S.sessions.filter(x=>x.id!==s.id);S.sets=S.sets.filter(x=>x.sid!==s.id);save();render();toast("Sesión descartada")}break}
@@ -3889,11 +4312,13 @@ document.addEventListener("click",e=>{
     case "pl-pz":{const z=t.dataset.z;if(PL.pain[z]!=null)delete PL.pain[z];else PL.pain[z]=3;plPaint();break}
     case "pl-fail":{const k=t.dataset.k;PL.fails=PL.fails.includes(k)?PL.fails.filter(x=>x!==k):[...PL.fails,k];plPaint();break}
     case "jump-open":if(P&&!P.start)P.gText=$("#g-pre")?$("#g-pre").value:P.gText;openJump();break;
-    case "jump-close":{if(JV.url){URL.revokeObjectURL(JV.url);JV.url=null}$("#jump")?.remove();if(P&&!P.start)drawPre();else render();break}
+    case "jump-close":{JV.busy=false;const tmode=JV.mode==="tiempo";if(tmode){if(JV.url){URL.revokeObjectURL(JV.url);JV.url=null}$("#jump")?.remove();JV.mode="salto";break}if(JV.url){URL.revokeObjectURL(JV.url);JV.url=null}$("#jump")?.remove();if(P&&!P.start)drawPre();else render();break}
     case "jf":JV.f=+t.dataset.f;document.querySelectorAll("[data-act=jf]").forEach(b=>{const on=+b.dataset.f===JV.f;b.style.background=on?"var(--ball)":"var(--surface2)";b.style.color=on?"var(--ballInk)":"var(--muted)"});if($("#jv")&&JV.url)jumpPaint();break;
     case "jv-step":{const v=$("#jv");if(v&&isFinite(v.duration)){v.pause();v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+(+t.dataset.s)/jumpFps()))}break}
     case "jv-mark":{const v=$("#jv");if(v){JV[t.dataset.m]=v.currentTime;jumpPaint()}break}
-    case "jump-save":{const r=jumpResult();if(r&&r.ok)jumpSave(r.cm,"video");break}
+    case "jump-save":{const r=jumpResult();if(r&&r.ok){if(JV.mode==="tiempo")testVideoSave(r.s);else jumpSave(r.cm,"video")}break}
+    case "jv-auto":jumpAuto();break;
+    case "test-video":openJump("tiempo",t.dataset.id);break;
     case "jump-man-save":{const v=parseFloat(($("#jump-man").value||"").replace(",","."));if(!(v>=10&&v<=90)){toast("Escribe los cm (entre 10 y 90)");break}$("#jump-man").value="";jumpSave(v,"manual");break}
     case "endo-open":if(P&&!P.start)P.gText=$("#g-pre")?$("#g-pre").value:P.gText;openEndo();break;
     case "endo-close":$("#endo")?.remove();break;
@@ -3916,6 +4341,14 @@ document.addEventListener("click",e=>{
     case "day-unswap":setDayOpt("force",false);setDayOpt("autoSwap",false);setDayOpt("swap",null);$("#dayview")?.remove();tab="hoy";render();window.scrollTo(0,0);break;
     case "toggle-short":{const v=!effShort();setDayOpt("short",v);if(v)setDayOpt("mid",false);render();break}
     case "alarm":openAlarm();break;
+    case "bz":openZone(t.dataset.z,t.dataset.side||null);break;
+    case "bz-close":$("#bzone")?.remove();BZS=null;break;
+    case "bz-side":if(BZS){BZS.side=t.dataset.s;const n=$("#bz-note")?$("#bz-note").value:"";openZone(BZS.k);if($("#bz-note"))$("#bz-note").value=n}break;
+    case "bz-log":bzLog(+t.dataset.v);break;
+    case "physio":openPhysio();break;
+    case "bmap-close":closeBodyMapSheet();break;
+    case "bodymap":$("#alarm")?.remove();closeBodyMapSheet();openBodyMapSheet();break;
+    case "coach-adj":coachDecide(t.dataset.v||null);toast(t.dataset.v==="no"?"Vale: el plan tal cual":t.dataset.v==="si"?"Hecho: una serie más en lo principal":"Ajuste aplicado");break;
     case "vers":openVersions();break;
     case "toggle-inj":setDayOpt("inj",!effInj());render();break;
     case "inj-off":{S.injOff=S.injOff||{};S.injOff[t.dataset.z]=localKey(new Date());save();render();toast("Vale, lo dejo como estaba");break}
@@ -3970,6 +4403,7 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted(
 /* Una sesión «en curso» abandonada (más de 6 h sin series) se guarda como parcial: así cuenta en tu semana y tu carga */
 try{S.sessions.filter(s=>s.status==="en curso").forEach(o=>{const ts=S.sets.filter(x=>x.sid===o.id).map(x=>+new Date(x.t));if(Date.now()-Math.max(+new Date(o.start),...ts)>6*36e5)closeAsPartial(o)})}catch(e){}
 render();
+setTimeout(snBoot,900);
 setTimeout(()=>checkBadges(S.seenVersion!==APP_VERSION),1500);
 if(S.seenVersion!==APP_VERSION)setTimeout(()=>{if(!$("#layer").children.length)openWhatsNew()},600);
 </script>
