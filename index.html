@@ -4355,16 +4355,15 @@ function restTrendCard(full){
 function openRestHow(){
   $("#resthow")?.remove();const el=document.createElement("div");el.className="sheet";el.id="resthow";
   el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Activar sueño y pulso"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="title" style="font-size:26px">😴 Sueño y pulso</h2><button class="iconbtn" data-act="rest-how-close" aria-label="Cerrar">${ICON.x}</button></div>
-   <p class="muted" style="margin:0">Se añade al atajo <b>Plan Pádel · Salud</b>, igual que los entrenos. Cada dato va en una línea:</p>
-   <div class="card" style="font:600 14px/1.7 ui-monospace,Menlo,monospace">S|inicio|fin<br>R|pulso|fecha</div>
+   <p class="muted" style="margin:0">Ya tienes el atajo preparado en tu iCloud. Solo hay que instalarlo una vez:</p>
    <ol class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px">
-     <li>Abre la app <b>Atajos</b> y edita «Plan Pádel · Salud».</li>
-     <li>Añade «Buscar muestras de salud»: tipo <b>Sueño</b>, de los últimos 7 días.</li>
-     <li>Añade «Repetir con cada» y dentro un «Texto»: <b>S|Fecha de inicio|Fecha de fin</b>.</li>
-     <li>Repite con el tipo <b>Frecuencia cardiaca en reposo</b> y el texto <b>R|Valor|Fecha de inicio</b>.</li>
-     <li>Une esos textos a lo que el atajo ya copia.</li>
+     <li>Abre la app <b>Archivos</b> → iCloud Drive → carpeta <b>Plan Pádel</b>.</li>
+     <li>Toca <b>«Plan Pádel · Salud (con sueño)»</b> y después «Añadir atajo».</li>
+     <li>Ábrelo para editarlo (los tres puntos). En cada bloque «Buscar» toca <b>Tipo</b> y elige, por orden: Peso · Porcentaje de grasa corporal · Glucosa en sangre · Frecuencia cardiaca en reposo · Sueño.</li>
+     <li>Ejecútalo. La primera vez el iPhone pide permiso para leer Salud: acepta.</li>
+     <li>Vuelve aquí: Hoy → Datos de Salud → Pegar.</li>
    </ol>
-   <p class="small muted" style="margin:0">Si te lías, dímelo en el chat y lo montamos paso a paso.</p>
+   <p class="small muted" style="margin:0">Sustituye al atajo «Plan Pádel · Salud» de antes: hace lo mismo y además trae el pulso en reposo y el sueño. Si algún paso no sale como aquí, mándame una captura.</p>
    <button class="ghostbtn" data-act="rest-how-close">Cerrar</button></div>`;
   $("#layer").appendChild(el);
 }
@@ -4424,9 +4423,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.11b";
+const APP_VERSION="2026.12.11c";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["😴","El atajo de sueño y pulso ya está hecho: en Archivos → iCloud Drive → Plan Pádel → «Plan Pádel · Salud (con sueño)». Los pasos para instalarlo están en Progreso → Cuerpo → «Cómo activarlo».","2026.12.11c"],
  ["🔔","El final del descanso suena aunque estés en otra app (por ejemplo, mirando la glucosa). Actívalo en Ajustes: «Que el pitido suene aunque el iPhone esté en silencio o estés en otra app».","2026.12.11b"],
  ["🗣","Voz en la sesión: dice el siguiente ejercicio y su peso, y avisa cuando quedan 10 segundos de descanso. Se apaga en Ajustes.","2026.12.11b"],
  ["🏋️","Antes de empezar ya ves el peso de hoy de cada ejercicio (en Hoy, al abrir un bloque, y en el descanso). En los ejercicios con barra, la app te dice qué discos poner por lado y dos series de aproximación.","2026.12.11b"],
