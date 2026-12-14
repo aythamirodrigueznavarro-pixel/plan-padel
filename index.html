@@ -919,6 +919,9 @@ function failBoost(date){
   Object.keys(FAIL_EX).forEach(f=>{if(c[f]>=3&&c[f]/logs.length>=0.5&&(!sore||f==="aire"))FAIL_EX[f].forEach(id=>{if(!out[id])out[id]={f,n:c[f],of:logs.length}})});
   return out;
 }
+/* Semana suave puntual: entre esas fechas la app propone sin saltos, sprints, cambios de dirección ni intervalos. Se puede hacer completa */
+const SOFT={desde:"2026-12-14",hasta:"2026-12-18",quita:["a-progres","globo-pies","globo-react","d-globo","lateral-sprint","sprint-rampa","a-cajon","nordico","d-saltitos","d-aprox","clean","longitud","patinador","reactiva","frenada","bici-int","pogos","v-skip","v-cmj","v-sprint"]};
+const softOn=date=>{const k=localKey(date);return k>=SOFT.desde&&k<=SOFT.hasta};
 function materialize(day,date=new Date(),opts={}){
   const bk=blockOf(date), w=blockWeek(date), W=weekInfo(date);
   let base=day;
@@ -943,6 +946,8 @@ function materialize(day,date=new Date(),opts={}){
   })}));
   if(!opts.short)blocks=addCalf(blocks,base.id,date,deload||!!fl.sunLite);
   if(Array.isArray(opts.inj)&&opts.inj.length&&GYM_IDS.includes(base.id)){const av=new Set(opts.inj);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!av.has(e.id))})).filter(b=>b.ex.length)} /* molestia activa: sin lo que carga esa zona */
+  let soft=false;
+  if(softOn(date)&&opts.soft!==false&&GYM_IDS.includes(day.id)){const n=blocks.reduce((a,b)=>a+b.ex.length,0);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!SOFT.quita.includes(e.id))})).filter(b=>b.ex.length);soft=blocks.reduce((a,b)=>a+b.ex.length,0)<n}
   if(opts.short){
     blocks=blocks.filter((b,i)=>i===0||b.id.endsWith("1")||b.id.endsWith("2")).map(b=>({...b,ex:b.ex.map(e=>({...e,sets:Math.min(e.sets,2),presc:e.presc.replace(/^\d+ ×/,Math.min(e.sets,2)+" ×")}))}));
   }
@@ -952,7 +957,16 @@ function materialize(day,date=new Date(),opts={}){
   const bNote=boosted.length?"🎾 Por tu diario de partidos: "+boosted.map(x=>`+1 serie de ${x.e.name.charAt(0).toLowerCase()+x.e.name.slice(1)} (marcaste «${(FAILS.find(f=>f.k===x.fb.f)||{n:x.fb.f}).n}» en ${x.fb.n} de ${x.fb.of} partidos)`).join("; ")+".":"";
   const nn=[...(fl.notes||[]),...(bNote?[bNote]:[])];
   const sub=nn.length?nn.join(" ")+" "+base.sub:base.sub;
-  return {...base,sub,blocks,week:w,weekText:W.t,short:!!opts.short,mid,block:bk.n,adj:adjN?adj:0};
+  return {...base,sub,blocks,week:w,weekText:W.t,short:!!opts.short,mid,block:bk.n,adj:adjN?adj:0,soft};
+}
+function softCard(){
+  const now=new Date(),base=todayBase();if(!softOn(now)||!GYM_IDS.includes(base.id))return "";
+  const o={...dayOpts(),compete:effCompete(),short:false,mid:false,inj:null},on=o.soft!==false;
+  const names=[...new Set(materialize(base,now,{...o,soft:false}).blocks.flatMap(b=>b.ex).filter(e=>SOFT.quita.includes(e.id)).map(e=>e.name))];
+  if(!names.length)return "";
+  return `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow">Semana suave · hasta el viernes</div>
+   <div class="small" style="color:var(--text)">${on?`Sin saltos, sprints, cambios de dirección ni intervalos. He quitado de hoy: ${names.map(esc).join(", ")}.`:"Hoy la sesión sale completa."}</div>
+   <button class="ghostbtn small" data-act="toggle-soft">${on?"Prefiero hacerla completa":"Volver a la semana suave"}</button></section>`;
 }
 /* Duración estimada: trabajo de cada serie + descansos + 20" por cambio de ejercicio + 2' por bloque */
 /* Duración estimada, ajustada con tu sesión real del 24-11: trabajo (x2 si es por lado), descanso de la app,
@@ -2293,6 +2307,7 @@ function renderHoy(){
    ${pendingGymCard()}
    ${postCard()}
    ${injCard()}
+   ${softCard()}
    ${painFuCard()}
    <section class="quick" aria-label="Accesos rápidos">
      <button data-act="padel-log"><i>🎾</i>Apuntar pádel</button>
@@ -3103,7 +3118,7 @@ function go(){
   P.sid="s"+P.start;
   const rr=readiness(P.rd||{});
   S.sessions.push({id:P.sid,dayId:P.day.id,part:P.day.part||null,title:P.day.title,start:new Date(P.start).toISOString(),minutes:0,rpe:0,status:"en curso",short:!!P.day.short,mid:!!P.day.mid,fin:!!P.day.fin,extra:!!P.day.extra,pista:!!P.day.pista,gBefore:gv,gTrend:P.gTrend||null,ready:rr?{...P.rd,sc:Math.round(rr.sc*10)/10,lvl:rr.lvl}:null,
-    mo:(()=>{const o=dayOpts();return {matchSoon:o.matchSoon,matchLater:o.matchLater,compete:effCompete(),inj:effInj()?injAvoid():null,adj:P.day.adj||0}})(),bl:P.day.blocks.map(b=>b.id)}); /* para retomarla igual */
+    mo:(()=>{const o=dayOpts();return {matchSoon:o.matchSoon,matchLater:o.matchLater,compete:effCompete(),inj:effInj()?injAvoid():null,soft:o.soft,adj:P.day.adj||0}})(),bl:P.day.blocks.map(b=>b.id)}); /* para retomarla igual */
   save(); P.lastTap=performance.now(); drawPlayer(); /* un doble toque en «Empezar» no apunta la primera serie */
   P.timer=setInterval(tick,250);
   audioUnlock(); keepAwake(); sayNext("Empezamos:");
@@ -4433,10 +4448,11 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.13a";
+const APP_VERSION="2026.12.14a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
- ["🎬","Vídeos de sprints, frenadas y reacciones cambiados para que coincidan con la explicación, ahora más corta.","2026.12.13a"],
+ ["🐢","Semana suave del 14 al 18: la app quita saltos, sprints, cambios de dirección, intervalos y el curl nórdico. En Hoy puedes hacerla completa si quieres.","2026.12.14a"],
+  ["🎬","Vídeos de sprints, frenadas y reacciones cambiados para que coincidan con la explicación, ahora más corta.","2026.12.13a"],
  ["🚴","Bici por intervalos: tras el descanso arranca sola. Plate pinch: 12 segundos para colocarte.","2026.12.13a"],
  ["⚠️","Molestia fuerte o repetida: aviso claro antes de quitarla. Y la app deja sonar tu música si el pitido en silencio está desmarcado.","2026.12.13a"],
  ["😴","El atajo de sueño y pulso ya está hecho: en Archivos → iCloud Drive → Plan Pádel → «Plan Pádel · Salud (con sueño)». Los pasos para instalarlo están en Progreso → Cuerpo → «Cómo activarlo».","2026.12.11c"],
@@ -4812,6 +4828,7 @@ document.addEventListener("click",e=>{
     case "coach-adj":coachDecide(t.dataset.v||null);toast(t.dataset.v==="no"?"Vale: el plan tal cual":t.dataset.v==="si"?"Hecho: una serie más en lo principal":"Ajuste aplicado");break;
     case "vers":openVersions();break;
     case "toggle-inj":setDayOpt("inj",!effInj());render();break;
+    case "toggle-soft":setDayOpt("soft",dayOpts().soft===false);render();break;
     case "inj-off":{const o=injZones().find(x=>x.z===t.dataset.z);if(o&&o.serio&&!confirm("Esta molestia es fuerte o se ha repetido en pocos días. Si vuelves a correr sin que la vea el fisio, puedes romperte más. ¿Seguro que ya no te molesta?"))break;S.injOff=S.injOff||{};S.injOff[t.dataset.z]=new Date().toISOString();save();render();toast("Vale, lo dejo como estaba");break}
     case "ses-edit":openSesEdit(t.dataset.id);break;
     case "sesedit-close":$("#sesedit")?.remove();break;
