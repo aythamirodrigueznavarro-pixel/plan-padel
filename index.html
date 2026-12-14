@@ -920,7 +920,7 @@ function failBoost(date){
   return out;
 }
 /* Semana suave puntual: entre esas fechas la app propone sin saltos, sprints, cambios de dirección ni intervalos. Se puede hacer completa */
-const SOFT={desde:"2026-12-14",hasta:"2026-12-18",quita:["a-progres","globo-pies","globo-react","d-globo","lateral-sprint","sprint-rampa","a-cajon","nordico","d-saltitos","d-aprox","clean","longitud","patinador","reactiva","frenada","bici-int","pogos","v-skip","v-cmj","v-sprint"]};
+const SOFT={desde:"2026-12-14",hasta:"2026-12-18",dias:{2:"B",3:"A",4:"C",5:"D"},quita:["a-progres","globo-pies","globo-react","d-globo","lateral-sprint","sprint-rampa","a-cajon","nordico","d-saltitos","d-aprox","clean","longitud","patinador","reactiva","frenada","bici-int","pogos","v-skip","v-cmj","v-sprint"]};
 const softOn=date=>{const k=localKey(date);return k>=SOFT.desde&&k<=SOFT.hasta};
 function materialize(day,date=new Date(),opts={}){
   const bk=blockOf(date), w=blockWeek(date), W=weekInfo(date);
@@ -1059,6 +1059,7 @@ const todayBase=()=>{const now=new Date(),o=dayOpts(),st=weekState(now),wd=st.to
   if(wd>5)return pl?weekendObj(now):nat;
   const p=planWeek(now).plan[wd];
   let base=p?placed(p,wd,pl):restDay(wd);
+  if(base.id==="D"&&softOn(now)&&o.soft!==false)base={...ACTIVATION,wd};
   if(base.id==="A"&&effCompete())base=SESSION_B; /* la víspera de competir, nada de pierna pesada */
   return base};
 const effMid=()=>!!dayOpts().mid&&!effShort();
@@ -1204,7 +1205,8 @@ function planWeek(now=new Date(),optsIn){
     go(i+1,left,false,sc,a);
   };
   go(0,rem,st.legsYesterday,0,{});
-  Object.assign(plan,best.a);
+  if(softOn(now)&&o.soft!==false){for(let wd=st.todayWd;wd<=5;wd++){const id=SOFT.dias[wd];if(id&&!st.doneIds.has(id)&&!st.skipped.has(id))plan[wd]=id}} /* semana suave: días fijos */
+  else Object.assign(plan,best.a);
   const used=new Set(Object.values(plan));
   return {plan,dropped:st.todayWd>5?[]:rem.filter(id=>!used.has(id)),st};
 }
@@ -1244,7 +1246,7 @@ function weekAssign(off){
     if(compOn(dt)){res[wd]=compDayObj(dt);continue}
     if(wd>5){if(wp)res[wd]=weekendObj(dt);continue}
     const id=p[wd];
-    if(id==="D"&&compOn(addDays(dt,1)))res[wd]={...ACTIVATION,wd};
+    if(id==="D"&&(softOn(dt)||compOn(addDays(dt,1))))res[wd]={...ACTIVATION,wd};
     else if(id)res[wd]=placed(id,wd,wp);
     else if(GYM_IDS.includes(DAYS[wd-1].id))res[wd]=restDay(wd,dt);
   }
@@ -4448,10 +4450,11 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.14a";
+const APP_VERSION="2026.12.14b";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
- ["🐢","Semana suave del 14 al 18: la app quita saltos, sprints, cambios de dirección, intervalos y el curl nórdico. En Hoy puedes hacerla completa si quieres.","2026.12.14a"],
+ ["📅","Esta semana: B el martes, A el miércoles, C el jueves y el viernes solo una activación corta.","2026.12.14b"],
+  ["🐢","Semana suave del 14 al 18: la app quita saltos, sprints, cambios de dirección, intervalos y el curl nórdico. En Hoy puedes hacerla completa si quieres.","2026.12.14a"],
   ["🎬","Vídeos de sprints, frenadas y reacciones cambiados para que coincidan con la explicación, ahora más corta.","2026.12.13a"],
  ["🚴","Bici por intervalos: tras el descanso arranca sola. Plate pinch: 12 segundos para colocarte.","2026.12.13a"],
  ["⚠️","Molestia fuerte o repetida: aviso claro antes de quitarla. Y la app deja sonar tu música si el pitido en silencio está desmarcado.","2026.12.13a"],
