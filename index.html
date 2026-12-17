@@ -3206,6 +3206,7 @@ function drawPlayer(){
        ${e.barbell&&e.metrics.includes("kg")?`<div class="small muted" style="padding:8px 0 4px;border-top:1px solid var(--line)">🏋️ En la barra: <b id="plates" style="color:var(--text)">${platesTxt(P.vals.kg)}</b></div>`:""}
        ${st.set===0?rampHtml(e,+P.vals.kg):""}
      </div>
+     ${(n=>`<div class="small" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--surface2)">➡️ <b>${n?"Siguiente ejercicio":"Último ejercicio"}</b>${n?`: ${esc(n.e.name)}${n.b!==st.b?" <span class=\"muted\">(bloque nuevo)</span>":""}<div class="muted" style="margin-top:2px">${esc(n.e.presc)}</div>`:" de la sesión"}</div>`)(P.steps.slice(P.i+1).find(s=>s.e!==e))}
      ${prev&&prev.id!==e.id&&prev.sets>1?`<div style="margin-top:10px">${exnBtn(prev,"Comentar el anterior")}</div>`:""}
    </div>
    <div class="dock">
@@ -4461,9 +4462,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.17a";
+const APP_VERSION="2026.12.17b";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["➡️","En cada ejercicio ves abajo cuál es el siguiente (con su prescripción) o si es el último de la sesión.","2026.12.17b"],
  ["🦵","Vuelta del isquio en 3 escalones (21-12, 28-12 y 4-1): la app quita en cada uno lo que aún no toca y lo ves en Hoy. En Hoy puedes hacerla completa si quieres.","2026.12.17a"],
  ["📅","Esta semana: B el martes, A el miércoles, C el jueves y el viernes solo una activación corta.","2026.12.14b"],
   ["🐢","Semana suave del 14 al 18: la app quita saltos, sprints, cambios de dirección, intervalos y el curl nórdico. En Hoy puedes hacerla completa si quieres.","2026.12.14a"],
