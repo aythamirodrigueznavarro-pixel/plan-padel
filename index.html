@@ -922,6 +922,14 @@ function failBoost(date){
 /* Semana suave puntual: entre esas fechas la app propone sin saltos, sprints, cambios de dirección ni intervalos. Se puede hacer completa */
 const SOFT={desde:"2026-12-14",hasta:"2026-12-18",dias:{2:"B",3:"A",4:"C",5:"D"},quita:["a-progres","globo-pies","globo-react","d-globo","lateral-sprint","sprint-rampa","a-cajon","nordico","d-saltitos","d-aprox","clean","longitud","patinador","reactiva","frenada","bici-int","pogos","v-skip","v-cmj","v-sprint"]};
 const softOn=date=>{const k=localKey(date);return k>=SOFT.desde&&k<=SOFT.hasta};
+/* Vuelta escalonada tras la elongación del isquio (revisada por dos agentes, 17-12): por criterios, no por fecha */
+const RET_COM=["lateral-sprint","sprint-rampa","a-progres","reactiva","frenada","cod-180","cod-react","cod-frena","rsa","v-sprint","patinador","salto-lat","v-lat","caida"];
+const RET=[
+ {desde:"2026-12-21",hasta:"2026-12-27",t:"Vuelta del isquio · escalón 1 (hasta el 27-12)",quita:[...RET_COM,"nordico","bulgara","longitud","salto-manc","a-cajon","clean","clean-act","d-aprox","globo-pies","globo-react","d-globo","bici-int"],txt:"Fuerza completa con el peso muerto rumano moderado, pero sin sprints, frenadas, cambios de dirección ni saltos con aterrizaje fuerte. Carrera solo recta y suave (70-80 %). Pádel solo suave: peloteo, sin carreras explosivas ni estiradas."},
+ {desde:"2026-12-28",hasta:"2027-01-03",t:"Vuelta del isquio · escalón 2 (28-12 al 3-1)",quita:[...RET_COM,"globo-react"],txt:"Vuelven el curl nórdico asistido, la búlgara con poca carga, los saltos al cajón y las cargadas, si el escalón 1 fue limpio. Carrera recta y progresivos, nada de 90 % sostenido ni frenadas fuertes. Pádel solo suave hasta el 3-1."},
+ {desde:"2027-01-04",hasta:"2027-01-24",t:"Vuelta del isquio · escalón 3 (4 al 24-1)",quita:["reactiva","cod-react","rsa","v-sprint"],txt:"Vuelven las frenadas controladas, los cambios de dirección amplios y los sprints al 90-95 %. Siguen fuera las salidas reactivas y los sprints máximos hasta finales de enero, con el visto bueno del fisio."}];
+const retStage=date=>{const k=localKey(date);return RET.find(r=>k>=r.desde&&k<=r.hasta)||null};
+const retPie="Para subir: sin dolor durante ni a las 24 h, y el test de carrera suave sin molestia. Si algo pincha, vuelves al escalón anterior.";
 function materialize(day,date=new Date(),opts={}){
   const bk=blockOf(date), w=blockWeek(date), W=weekInfo(date);
   let base=day;
@@ -947,7 +955,8 @@ function materialize(day,date=new Date(),opts={}){
   if(!opts.short)blocks=addCalf(blocks,base.id,date,deload||!!fl.sunLite);
   if(Array.isArray(opts.inj)&&opts.inj.length&&GYM_IDS.includes(base.id)){const av=new Set(opts.inj);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!av.has(e.id))})).filter(b=>b.ex.length)} /* molestia activa: sin lo que carga esa zona */
   let soft=false;
-  if(softOn(date)&&opts.soft!==false&&GYM_IDS.includes(day.id)){const n=blocks.reduce((a,b)=>a+b.ex.length,0);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!SOFT.quita.includes(e.id))})).filter(b=>b.ex.length);soft=blocks.reduce((a,b)=>a+b.ex.length,0)<n}
+  const rs=softOn(date)?SOFT:retStage(date);
+  if(rs&&opts.soft!==false&&GYM_IDS.includes(day.id)){const n=blocks.reduce((a,b)=>a+b.ex.length,0);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!rs.quita.includes(e.id))})).filter(b=>b.ex.length);soft=blocks.reduce((a,b)=>a+b.ex.length,0)<n}
   if(opts.short){
     blocks=blocks.filter((b,i)=>i===0||b.id.endsWith("1")||b.id.endsWith("2")).map(b=>({...b,ex:b.ex.map(e=>({...e,sets:Math.min(e.sets,2),presc:e.presc.replace(/^\d+ ×/,Math.min(e.sets,2)+" ×")}))}));
   }
@@ -960,14 +969,16 @@ function materialize(day,date=new Date(),opts={}){
   return {...base,sub,blocks,week:w,weekText:W.t,short:!!opts.short,mid,block:bk.n,adj:adjN?adj:0,soft};
 }
 function softCard(){
-  const now=new Date(),base=todayBase();if(!softOn(now)||!GYM_IDS.includes(base.id))return "";
+  const now=new Date(),base=todayBase(),rs=softOn(now)?SOFT:retStage(now);if(!rs||!GYM_IDS.includes(base.id))return "";
   const o={...dayOpts(),compete:effCompete(),short:false,mid:false,inj:null},on=o.soft!==false;
-  const names=[...new Set(materialize(base,now,{...o,soft:false}).blocks.flatMap(b=>b.ex).filter(e=>SOFT.quita.includes(e.id)).map(e=>e.name))];
+  const names=[...new Set(materialize(base,now,{...o,soft:false}).blocks.flatMap(b=>b.ex).filter(e=>rs.quita.includes(e.id)).map(e=>e.name))];
   if(!names.length)return "";
-  return `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow">Semana suave · hasta el viernes</div>
-   <div class="small" style="color:var(--text)">${on?`Sin saltos, sprints, cambios de dirección ni intervalos. He quitado de hoy: ${names.map(esc).join(", ")}.`:"Hoy la sesión sale completa."}</div>
-   <button class="ghostbtn small" data-act="toggle-soft">${on?"Prefiero hacerla completa":"Volver a la semana suave"}</button></section>`;
+  const tit=rs===SOFT?"Semana suave · hasta el viernes":rs.t,txt=rs===SOFT?"Sin saltos, sprints, cambios de dirección ni intervalos.":rs.txt+" "+retPie;
+  return `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow">${esc(tit)}</div>
+   <div class="small" style="color:var(--text)">${on?`${esc(txt)} He quitado de hoy: ${names.map(esc).join(", ")}.`:"Hoy la sesión sale completa."}</div>
+   <button class="ghostbtn small" data-act="toggle-soft">${on?"Prefiero hacerla completa":"Volver a la vuelta escalonada"}</button></section>`;
 }
+
 /* Duración estimada: trabajo de cada serie + descansos + 20" por cambio de ejercicio + 2' por bloque */
 /* Duración estimada, ajustada con tu sesión real del 24-11: trabajo (x2 si es por lado), descanso de la app,
    15" por serie para apuntar y colocarte, y 90" por cambio de bloque para preparar el material. */
@@ -4450,9 +4461,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.14b";
+const APP_VERSION="2026.12.17a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🦵","Vuelta del isquio en 3 escalones (21-12, 28-12 y 4-1): la app quita en cada uno lo que aún no toca y lo ves en Hoy. En Hoy puedes hacerla completa si quieres.","2026.12.17a"],
  ["📅","Esta semana: B el martes, A el miércoles, C el jueves y el viernes solo una activación corta.","2026.12.14b"],
   ["🐢","Semana suave del 14 al 18: la app quita saltos, sprints, cambios de dirección, intervalos y el curl nórdico. En Hoy puedes hacerla completa si quieres.","2026.12.14a"],
   ["🎬","Vídeos de sprints, frenadas y reacciones cambiados para que coincidan con la explicación, ahora más corta.","2026.12.13a"],
