@@ -886,20 +886,16 @@ const FREE={id:"L",wd:0,title:"Gimnasio extra · cadera, torso y core",sub:"Opci
  {id:"l1",mat:"Barra con banco y máquina de abductores (o polea al tobillo).",title:"Glúteo y cadera",note:"Superserie · 3 rondas",ex:[
   {...exOf(SESSION_D,"hipthrust"),presc:"{S} × 8 · controlado, RIR {R}",sets:3,defaults:{kg:40,reps:8,RIR:3},cue:"Sube en 1\", aguanta 2\" arriba apretando el glúteo y baja en 3\". Sin arquear la zona lumbar."},
   {...exOf(B3C,"abd-cadera"),presc:"{S} × 12",sets:3}]},
- {id:"l2",mat:"Un escalón y una mancuerna.",title:"Rodilla y gemelo",note:"Superserie · 3 rondas",ex:[
-  {...exOf(SESSION_A,"stepdown"),presc:"{S} × 6 por pierna",sets:3},
-  {...CALF.D,presc:"{S} × 12",sets:3}]},
- {id:"l3",mat:"Banco y mancuernas.",title:"Press y remo",note:"Superserie · 3 rondas",ex:[
-  {...exOf(SESSION_B,"press-db"),presc:"{S} × 8 · RIR {R}",sets:3},
-  {...exOf(SESSION_C,"remo-manc"),presc:"{S} × 8 por lado · RIR {R}",sets:3}]},
- {id:"l4",mat:"Polea a la altura del pecho, banco y esterilla.",title:"Core y aductor",note:"Triserie · 2 rondas",ex:[
+ {id:"l2",mat:"Un escalón y una mancuerna.",title:"Rodilla y gemelo",note:"Superserie · 2 rondas",ex:[
+  {...exOf(SESSION_A,"stepdown"),presc:"{S} × 6 por pierna",sets:2},
+  {...CALF.D,presc:"{S} × 12",sets:2}]},
+ {id:"l3",mat:"Banco, mancuernas y polea a la altura del codo.",title:"Press, remo y hombro",note:"Triserie · 2 rondas",ex:[
+  {...exOf(SESSION_B,"press-db"),presc:"{S} × 8 · RIR {R}",sets:2},
+  {...exOf(SESSION_C,"remo-manc"),presc:"{S} × 8 por lado · RIR {R}",sets:2},
+  {...exOf(SESSION_C,"rotext-polea"),sets:2}]},
+ {id:"l4",mat:"Polea a la altura del pecho, banco y esterilla.",title:"Core y aductor",note:"Superserie · 2 rondas",ex:[
   {...exOf(SESSION_B,"pallof"),sets:2},
-  {...exOf(SESSION_A,"copenhague"),sets:2},
-  {...exOf(SESSION_A,"plancha-abd"),sets:2}]},
- {id:"l5",mat:"Polea con cuerda y mancuernas.",title:"Hombro y brazo",note:"Superserie · 2 rondas",ex:[
-  {...exOf(SESSION_C,"rotext-polea"),sets:2},
-  {...exOf(SESSION_C,"curl-martillo"),sets:2},
-  {...exOf({blocks:[EXTRA.B]},"triceps-polea"),sets:2}]},
+  {...exOf(SESSION_A,"copenhague"),sets:2}]},
  {id:"l6",mat:"Rodillo y esterilla.",title:"Rodillo y movilidad",note:"1 vuelta · 4 min",ex:[RECOVERY.blocks[0].ex[0],RECOVERY.blocks[0].ex[1],RECOVERY.blocks[1].ex[0]]}]};
 const calfSore=date=>{const a=+addDays(date,-7),b=+date,rec=s=>+new Date(s.start)>=a&&+new Date(s.start)<b&&s.pain&&s.pain.gemelo>=4;return S.sessions.some(rec)||((S.health&&S.health.workouts)||[]).some(rec)};
 function addCalf(blocks,id,date,low){
@@ -4484,7 +4480,7 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.19b";
+const APP_VERSION="2026.12.19c";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
  ["💪","Nueva sesión «Gimnasio extra» (una hora) para un día suelto: glúteo y cadera, rodilla, press y remo, core y hombro, sin saltos ni sprints. En Hoy, pulsa «Gimnasio extra».","2026.12.19a"],
