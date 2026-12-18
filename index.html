@@ -880,6 +880,27 @@ function withPista(day){return {...day,pista:true,blocks:[...day.blocks,{...PIST
 const CALF_FROM=new Date(2026,11,7);
 const CALF={A:ex("gemelo-pie","Elevación de talones de pie","{S} × 10 · bajando en 3\"","De pie con la punta de los pies sobre un disco, una mancuerna en cada mano y las rodillas estiradas. Sube del todo, aguanta 1\" y baja en 3\" hasta notar el estiramiento. La primera semana, poco peso: las agujetas de gemelo no avisan.","standing calf raise",2,["kg","reps"],{kg:10,reps:10},30),
  D:ex("soleo-sent","Elevación de talones sentado (sóleo)","{S} × 12 · bajando en 3\"","Sentado en un banco, un disco o mancuerna sobre cada muslo cerca de la rodilla y las puntas sobre un disco. Sube del todo y baja en 3\". La primera semana, poco peso.","seated calf raise dumbbell",2,["kg","reps"],{kg:10,reps:12},30)};
+/* Gimnasio extra (≈1 h): para un día suelto de gimnasio con la semana ya hecha. Sin saltos ni sprints y sin cargar mucho. No cuenta como A, B, C ni D. */
+const FREE={id:"L",wd:0,title:"Gimnasio extra · cadera, torso y core",sub:"Opcional, una hora: glúteo y cadera, control de rodilla, press y remo, core y hombro. Sin saltos ni sprints, dejando 3 repeticiones en reserva.",kinds:["gym"],gym:60,padel:0,rpe:[5,6],warn:null,blocks:[
+ {id:"l0",mat:"Bici y goma.",title:"Calentamiento",note:"1 vuelta · 8 min",ex:["a-bici","a-tobillo","a-9090","a-monster"].map(i=>exOf(SESSION_A,i))},
+ {id:"l1",mat:"Barra con banco y máquina de abductores (o polea al tobillo).",title:"Glúteo y cadera",note:"Superserie · 3 rondas",ex:[
+  {...exOf(SESSION_D,"hipthrust"),presc:"{S} × 8 · controlado, RIR {R}",sets:3,defaults:{kg:40,reps:8,RIR:3},cue:"Sube en 1\", aguanta 2\" arriba apretando el glúteo y baja en 3\". Sin arquear la zona lumbar."},
+  {...exOf(B3C,"abd-cadera"),presc:"{S} × 12",sets:3}]},
+ {id:"l2",mat:"Un escalón y una mancuerna.",title:"Rodilla y gemelo",note:"Superserie · 3 rondas",ex:[
+  {...exOf(SESSION_A,"stepdown"),presc:"{S} × 6 por pierna",sets:3},
+  {...CALF.D,presc:"{S} × 12",sets:3}]},
+ {id:"l3",mat:"Banco y mancuernas.",title:"Press y remo",note:"Superserie · 3 rondas",ex:[
+  {...exOf(SESSION_B,"press-db"),presc:"{S} × 8 · RIR {R}",sets:3},
+  {...exOf(SESSION_C,"remo-manc"),presc:"{S} × 8 por lado · RIR {R}",sets:3}]},
+ {id:"l4",mat:"Polea a la altura del pecho, banco y esterilla.",title:"Core y aductor",note:"Triserie · 3 rondas",ex:[
+  {...exOf(SESSION_B,"pallof"),sets:3},
+  {...exOf(SESSION_A,"copenhague"),sets:3},
+  {...exOf(SESSION_A,"plancha-abd"),sets:3}]},
+ {id:"l5",mat:"Polea con cuerda y mancuernas.",title:"Hombro y brazo",note:"Superserie · 3 rondas",ex:[
+  {...exOf(SESSION_C,"rotext-polea"),sets:3},
+  {...exOf(SESSION_C,"curl-martillo"),sets:3},
+  {...exOf({blocks:[EXTRA.B]},"triceps-polea"),sets:3}]},
+ {id:"l6",mat:"Rodillo y esterilla.",title:"Rodillo y movilidad",note:"1 vuelta · 4 min",ex:[RECOVERY.blocks[0].ex[0],RECOVERY.blocks[0].ex[1],RECOVERY.blocks[1].ex[0]]}]};
 const calfSore=date=>{const a=+addDays(date,-7),b=+date,rec=s=>+new Date(s.start)>=a&&+new Date(s.start)<b&&s.pain&&s.pain.gemelo>=4;return S.sessions.some(rec)||((S.health&&S.health.workouts)||[]).some(rec)};
 function addCalf(blocks,id,date,low){
   const c=CALF[id]; if(!c||date<CALF_FROM||calfSore(date))return blocks;
@@ -953,10 +974,10 @@ function materialize(day,date=new Date(),opts={}){
     return {...e,sets,defaults:d,presc};
   })}));
   if(!opts.short)blocks=addCalf(blocks,base.id,date,deload||!!fl.sunLite);
-  if(Array.isArray(opts.inj)&&opts.inj.length&&GYM_IDS.includes(base.id)){const av=new Set(opts.inj);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!av.has(e.id))})).filter(b=>b.ex.length)} /* molestia activa: sin lo que carga esa zona */
+  if(Array.isArray(opts.inj)&&opts.inj.length&&(GYM_IDS.includes(base.id)||base.id==="L")){const av=new Set(opts.inj);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!av.has(e.id))})).filter(b=>b.ex.length)} /* molestia activa: sin lo que carga esa zona */
   let soft=false;
   const rs=softOn(date)?SOFT:retStage(date);
-  if(rs&&opts.soft!==false&&GYM_IDS.includes(day.id)){const n=blocks.reduce((a,b)=>a+b.ex.length,0);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!rs.quita.includes(e.id))})).filter(b=>b.ex.length);soft=blocks.reduce((a,b)=>a+b.ex.length,0)<n}
+  if(rs&&opts.soft!==false&&(GYM_IDS.includes(day.id)||day.id==="L")){const n=blocks.reduce((a,b)=>a+b.ex.length,0);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!rs.quita.includes(e.id))})).filter(b=>b.ex.length);soft=blocks.reduce((a,b)=>a+b.ex.length,0)<n}
   if(opts.short){
     blocks=blocks.filter((b,i)=>i===0||b.id.endsWith("1")||b.id.endsWith("2")).map(b=>({...b,ex:b.ex.map(e=>({...e,sets:Math.min(e.sets,2),presc:e.presc.replace(/^\d+ ×/,Math.min(e.sets,2)+" ×")}))}));
   }
@@ -1065,7 +1086,7 @@ const todayBase=()=>{const now=new Date(),o=dayOpts(),st=weekState(now),wd=st.to
   if(o.force&&sessionsOn(now).some(s=>gymIdOf(s)===o.swap)){const s0=sessionsOn(now).find(x=>gymIdOf(x)===o.swap);return s0.dayId==="D-act"?{...ACTIVATION,wd}:placed(o.swap,wd,pl)}
   if(st.doneToday){const s0=sessionsOn(now).find(x=>gymIdOf(x)===st.doneToday);return s0&&s0.dayId==="D-act"?{...ACTIVATION,wd}:placed(st.doneToday,wd,pl)}
   if(compOn(now))return compDayObj(now); /* el día que compites, nada de gimnasio: calentamiento competitivo */
-  const sw=o.swap&&!o.autoSwap&&!o.force&&!playedToday(now)&&[...DAYS,ACTIVATION,HOME].find(x=>x.id===o.swap); /* «Hacer esta sesión hoy» (aunque sea tarde) */
+  const sw=o.swap&&!o.autoSwap&&!o.force&&!playedToday(now)&&[...DAYS,ACTIVATION,HOME,FREE].find(x=>x.id===o.swap); /* «Hacer esta sesión hoy» (aunque sea tarde) */
   if(sw)return sw.wd===wd?sw:{...sw,wd};
   if(wd>5)return pl?weekendObj(now):nat;
   const p=planWeek(now).plan[wd];
@@ -1186,7 +1207,7 @@ function planWeek(now=new Date(),optsIn){
     if(later[wd]){days.push({wd,fixed:later[wd]});continue}
     if(isToday&&st.doneToday){days.push({wd,fixed:st.doneToday});continue}
     if(isToday&&o.swap&&!o.autoSwap&&!o.force&&GYM_IDS.includes(o.swap)&&!playedToday(now)&&!compOn(dDay)){days.push({wd,fixed:o.swap});continue} /* la que elegiste a mano para hoy (aunque sea tarde) */
-    if(isToday&&(o.swap==="X"||o.swap==="H")&&!o.autoSwap){days.push({wd,comp:true});continue} /* «Hoy, solo movilidad»: lo de hoy se recoloca */
+    if(isToday&&(o.swap==="X"||o.swap==="H"||o.swap==="L")&&!o.autoSwap){days.push({wd,comp:true});continue} /* «Hoy, solo movilidad»: lo de hoy se recoloca */
     if(compOn(dDay)||(isToday&&dayClosed(now))){days.push({wd,comp:true});continue}
     const pl=padOn(dDay), early=pl.some(p=>hNum(p.h)<GYM_END_H);
     let busy;
@@ -1233,7 +1254,7 @@ function restDay(wd,dt){const isT=dt?sameDay(dt,new Date()):wd===(new Date().get
 function pastDayObj(dt){
   const wd=(dt.getDay()+6)%7+1, ses=sessionsOn(dt), pad=workoutsOn(dt).filter(w=>w.padel);
   const pm=pad.reduce((a,w)=>a+w.minutes,0), ptxt=pad.map(w=>`${KIND_LABEL[padelKind(w)]||"Pádel"} ${w.minutes}'${w.res?" · "+w.res:""}`).join(" + ");
-  if(ses.length){const id=(ses.find(s=>!s.own)||ses[0]).dayId, d=id==="D-act"?ACTIVATION:[...DAYS,HOME].find(x=>x.id===id)||RECOVERY;
+  if(ses.length){const id=(ses.find(s=>!s.own)||ses[0]).dayId, d=id==="D-act"?ACTIVATION:[...DAYS,HOME,FREE].find(x=>x.id===id)||RECOVERY;
     return {...d,wd,sub:`Hecha${ses.length>1?` (${ses.length} sesiones)`:""}.${pm?` Además, pádel: ${ptxt}.`:""}`,kinds:d.kinds.filter(k=>k!=="padel"),done:true}}
   const c=compOn(dt);
   if(pad.length)return {...RECOVERY,id:"P",wd,title:c?`🏆 ${c.name}`:pad.length>1?"Pádel":`Pádel · ${KIND_LABEL[padelKind(pad[0])]||"partido"}`,sub:`${ptxt}. Sin gimnasio ese día.`,kinds:c?["compite"]:[],gym:0,padel:pm,blocks:[],done:true};
@@ -1947,8 +1968,9 @@ function openGymPlan(){
 /* Botón para elegir la sesión de casa (o volver a lo que tocaba) */
 function homeBtn(d,done,md,now){
   if(done||md||compOn(now)||d.kinds.includes("compite"))return "";
-  if(d.id==="H")return `<button class="ghostbtn" data-act="day-unswap">Volver a lo que tocaba hoy</button>`;
-  return `<button class="ghostbtn" data-act="plan-apply" data-id="H">🏠 Hoy entreno en casa (≈${estimateMinutes(materialize(HOME,now))}')</button>`;
+  if(d.id==="H"||d.id==="L")return `<button class="ghostbtn" data-act="day-unswap">Volver a lo que tocaba hoy</button>`;
+  return `<button class="ghostbtn" data-act="plan-apply" data-id="H">🏠 Hoy entreno en casa (≈${estimateMinutes(materialize(HOME,now))}')</button>
+  <button class="ghostbtn" data-act="plan-apply" data-id="L">💪 Gimnasio extra (≈${estimateMinutes(materialize(FREE,now))}')</button>`;
 }
 /* ============ ENTRENADOR QUE SE AJUSTA SOLO ============
    Cada semana lee cómo te fue en los últimos 10 días (esfuerzo real frente al previsto, repeticiones en reserva,
@@ -2305,7 +2327,7 @@ function renderHoy(){
      ${d.warn?`<div class="hwarn">${ICON.drop}<span>${esc(d.warn)}</span></div>`:""}
      ${done?`<div class="hdone"><i>✓</i><span>Sesión guardada · RPE ${done.rpe} · carga ${done.rpe*done.minutes} UA</span></div>`:`${md&&matchDone("cal")?`<div class="hdone"><i>✓</i><span>Calentamiento hecho</span></div>`:""}<button class="go" data-act="start"><i>${ICON.play}</i><span>${md?(nextMatchPart()==="post"?"Recuperación (al acabar de jugar)":"Empezar calentamiento"):d.kinds.includes("compite")||d.id==="sab"||d.id==="dom"?"Empezar calentamiento":"Empezar sesión"}</span><em aria-hidden="true">→</em></button>`}
      ${homeBtn(d,done,md,now)}
-     ${md||GYM_IDS.includes(d.id)||d.id==="D-act"||d.id==="H"?"":ownMobBtn(now)}
+     ${md||GYM_IDS.includes(d.id)||d.id==="D-act"||d.id==="H"||d.id==="L"?"":ownMobBtn(now)}
    </section>
    <section class="tiles" aria-label="Cómo llegas hoy">
      <div class="tile"><span style="color:var(--ball)">${ICON.drop} ${g&&mins<120?`Hace ${mins} min`:g&&mins<720?`Hace ${Math.round(mins/60)} h`:"Glucosa"}</span><b class="num">${g&&mins<720?Math.round(g.v):"—"}<small>mg/dL</small></b></div>
@@ -2924,7 +2946,7 @@ const isMatchDay=d=>!!d&&d.blocks.length===2&&d.blocks[0].id==="cal"&&d.blocks[1
 function matchPart(d,part){return {...d,blocks:d.blocks.filter(b=>b.id===part),part,title:part==="cal"?"Calentamiento competitivo":"Recuperación después de jugar"}}
 const matchDone=(part,now=new Date())=>sessionsOn(now).some(s=>s.part===part);
 const nextMatchPart=()=>matchDone("cal")||playedToday()?"post":"cal";
-function rebuildDay(s){const base=s.dayId==="D-act"?ACTIVATION:[...DAYS,ACTIVATION,HOME].find(d=>d.id===s.dayId);if(!base)return null;let d=materialize(base,new Date(s.start),{...(s.mo||{}),short:!!s.short,mid:!!s.mid});
+function rebuildDay(s){const base=s.dayId==="D-act"?ACTIVATION:[...DAYS,ACTIVATION,HOME,FREE].find(d=>d.id===s.dayId);if(!base)return null;let d=materialize(base,new Date(s.start),{...(s.mo||{}),short:!!s.short,mid:!!s.mid});
   if(Array.isArray(s.bl)&&s.bl.length){const keep=d.blocks.filter(b=>s.bl.includes(b.id));if(keep.length)d={...d,blocks:keep}} /* los mismos bloques con los que empezó */if(s.part&&isMatchDay(d))d=matchPart(d,s.part);if(s.extra)d=withExtra(d);if(s.fin)d=withFin(d);return s.pista?withPista(d):d}
 /* Minutos de verdad: suma los ratos entre series, cada uno como mucho 15'. Así no cuentan ni las pausas largas
    en mitad de la sesión ni las horas después si cerraste la app. */
@@ -2937,7 +2959,7 @@ function activeMinutes(start,ts,now=Date.now()){
 function closeAsPartial(o){const ts=S.sets.filter(x=>x.sid===o.id).map(x=>+new Date(x.t));
   if(!ts.length){S.sessions=S.sessions.filter(x=>x.id!==o.id);save();return}
   o.status="parcial";o.minutes=activeMinutes(+new Date(o.start),ts,Math.max(...ts));o.rpe=o.rpe||6;
-  if((GYM_IDS.includes(o.dayId)||o.dayId==="D-act"||o.dayId==="H")&&o.gAfter==null)o.needG=true;
+  if((GYM_IDS.includes(o.dayId)||o.dayId==="D-act"||o.dayId==="H"||o.dayId==="L")&&o.gAfter==null)o.needG=true;
   if(o.gels&&o.gels.length&&!o.fuel)o.fuel={gel:Math.min(3,o.gels.length),fruit:null}; /* el gel que apuntaste también cuenta aunque no cerraras la sesión */
   save()}
 function resumeSession(finish){
@@ -3632,7 +3654,7 @@ function openFinish(partial){
   let mins=activeMinutes(P.start,ts);
   const rr=P.day&&Array.isArray(P.day.rpe)?P.day.rpe:null; /* el esfuerzo previsto de la sesión; calentamientos y movilidad, suave */
   F={rpe:rr?Math.round((rr[0]+rr.at(-1))/2):3,partial,reason:null,mins,pain:{}}; {const ng=sesGels().length;FU={gel:ng?Math.min(3,ng):null,fruit:null}}
-  const gymS=!!P.day&&(GYM_IDS.includes(P.day.id)||P.day.id==="D-act"||P.day.id==="H"); /* calentamiento de partido y movilidad: el pádel se apunta aparte */
+  const gymS=!!P.day&&(GYM_IDS.includes(P.day.id)||P.day.id==="D-act"||P.day.id==="H"||P.day.id==="L"); /* calentamiento de partido y movilidad: el pádel se apunta aparte */
   const s0=S.sessions.find(x=>x.id===P.sid), noGB=gymS&&(!s0||s0.gBefore==null); /* si se te olvidó al empezar, aquí la pones */
   F.gym=gymS;
   $("#finish")?.remove();
@@ -3923,7 +3945,7 @@ function padelKind(w){
 }
 const KIND_LABEL={Partido:"Amistoso",Entreno:"Entreno",Torneo:"Competición"};
 const ACT_CATS={A:{n:"Gimnasio · pierna y saltos (A)",c:"#4c7dff"},BC:{n:"Gimnasio · tren superior (B y C)",c:"#8b7cf6"},D:{n:"Gimnasio · potencia y velocidad (D)",c:"#f5a844"},
-  X:{n:"Movilidad",c:"#92a0bb"},H:{n:"En casa (TRX y elástico)",c:"#4fb3c9"},partido:{n:"Pádel · partido amistoso",c:"#d8ff3a"},entreno:{n:"Pádel · entreno con entrenador",c:"#52cf90"},torneo:{n:"Pádel · competición (torneo o liga)",c:"#fa6672"},padel:{n:"Pádel (Apple Watch)",c:"#c9e04a"}};
+  X:{n:"Movilidad",c:"#92a0bb"},H:{n:"En casa (TRX y elástico)",c:"#4fb3c9"},L:{n:"Gimnasio extra",c:"#4fb3c9"},partido:{n:"Pádel · partido amistoso",c:"#d8ff3a"},entreno:{n:"Pádel · entreno con entrenador",c:"#52cf90"},torneo:{n:"Pádel · competición (torneo o liga)",c:"#fa6672"},padel:{n:"Pádel (Apple Watch)",c:"#c9e04a"}};
 function activities(){
   const L=[];
   S.sessions.filter(s=>s.status!=="en curso"&&s.minutes>0).forEach(s=>{const id=gymIdOf(s);const cat=id==="A"?"A":id==="B"||id==="C"?"BC":id==="D"?"D":id==="X"?"X":id==="H"?"H":null;if(!cat)return;
@@ -4413,7 +4435,7 @@ function blockStats(n){
   const ses=S.sessions.filter(s=>s.status!=="en curso"&&inB(s.start)), gym=ses.filter(s=>GYM_IDS.includes(gymIdOf(s)));
   const pad=realWorkouts().filter(w=>w.padel&&inB(w.start));
   const G={};S.sets.filter(x=>x.kg>0).forEach(x=>{(G[x.ex]=G[x.ex]||[]).push(x)});
-  const names={};[...DAYS,ACTIVATION,HOME].forEach(d=>{try{materialize(d,addDays(a,7)).blocks.forEach(bl=>bl.ex.forEach(e=>names[e.id]=e.name))}catch(_){}});
+  const names={};[...DAYS,ACTIVATION,HOME,FREE].forEach(d=>{try{materialize(d,addDays(a,7)).blocks.forEach(bl=>bl.ex.forEach(e=>names[e.id]=e.name))}catch(_){}});
   const gains=Object.entries(G).map(([id,arr])=>{const cur=arr.filter(x=>inB(x.t));if(!cur.length)return null;const before=arr.filter(x=>new Date(x.t)<a);
     const s0=cur[0].sid, base=before.length?Math.max(...before.map(x=>x.kg)):Math.max(...cur.filter(x=>x.sid===s0).map(x=>x.kg)), best=Math.max(...cur.map(x=>x.kg));
     return best>base?{id,name:names[id]||id,from:base,to:best,pct:(best-base)/base}:null}).filter(Boolean).sort((x,y)=>y.pct-x.pct);
@@ -4462,9 +4484,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.17b";
+const APP_VERSION="2026.12.19a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["💪","Nueva sesión «Gimnasio extra» (una hora) para un día suelto: glúteo y cadera, rodilla, press y remo, core y hombro, sin saltos ni sprints. En Hoy, pulsa «Gimnasio extra».","2026.12.19a"],
  ["➡️","En cada ejercicio ves abajo cuál es el siguiente (con su prescripción) o si es el último de la sesión.","2026.12.17b"],
  ["🦵","Vuelta del isquio en 3 escalones (21-12, 28-12 y 4-1): la app quita en cada uno lo que aún no toca y lo ves en Hoy. En Hoy puedes hacerla completa si quieres.","2026.12.17a"],
  ["📅","Esta semana: B el martes, A el miércoles, C el jueves y el viernes solo una activación corta.","2026.12.14b"],
@@ -4727,7 +4750,7 @@ document.addEventListener("click",e=>{
     case "match-later":setDayOpt("matchLater",true);setDayOpt("matchSoon",false);autoPlan();render();break;
     case "match-ask":setDayOpt("ask",true);render();break;
     case "match-reset":{const o=dayOpts();delete o.matchSoon;delete o.matchLater;if(o.autoSwap){delete o.swap;delete o.autoSwap}S.opts[dayKey()]=o;save();render();break}
-    case "plan-apply":{const id=t.dataset.id;setDayOpt("force",false);setDayOpt("autoSwap",false);setDayOpt("swap",id!=="X"&&id===DAYS[(new Date().getDay()+6)%7].id?null:id);render();window.scrollTo(0,0);toast(id==="X"?"Hoy, movilidad":id==="H"?"Hoy, en casa":"Hoy toca la "+id);break} /* «solo movilidad» se guarda siempre, también el miércoles */
+    case "plan-apply":{const id=t.dataset.id;setDayOpt("force",false);setDayOpt("autoSwap",false);setDayOpt("swap",id!=="X"&&id===DAYS[(new Date().getDay()+6)%7].id?null:id);render();window.scrollTo(0,0);toast(id==="X"?"Hoy, movilidad":id==="H"?"Hoy, en casa":id==="L"?"Hoy, gimnasio extra":"Hoy toca la "+id);break} /* «solo movilidad» se guarda siempre, también el miércoles */
     case "skip-missed":{const st=weekState();S.skip=S.skip||{};const k=dayKey(st.m);S.skip[k]=[...new Set([...(S.skip[k]||[]),...st.missed])];save();render();toast("Vale, seguimos con lo que queda de semana");break}
     case "go-progreso":goProg(t.dataset.pt);break;
     case "ses-all":PROG_ALL=!PROG_ALL;render();break;
