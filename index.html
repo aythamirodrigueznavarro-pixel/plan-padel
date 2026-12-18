@@ -970,10 +970,10 @@ function materialize(day,date=new Date(),opts={}){
     return {...e,sets,defaults:d,presc};
   })}));
   if(!opts.short)blocks=addCalf(blocks,base.id,date,deload||!!fl.sunLite);
-  if(Array.isArray(opts.inj)&&opts.inj.length&&(GYM_IDS.includes(base.id)||base.id==="L")){const av=new Set(opts.inj);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!av.has(e.id))})).filter(b=>b.ex.length)} /* molestia activa: sin lo que carga esa zona */
+  if(Array.isArray(opts.inj)&&opts.inj.length&&(GYM_IDS.includes(base.id)||base.id==="L"||base.id==="D-act")){const av=new Set(opts.inj);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!av.has(e.id))})).filter(b=>b.ex.length)} /* molestia activa: sin lo que carga esa zona */
   let soft=false;
   const rs=softOn(date)?SOFT:retStage(date);
-  if(rs&&opts.soft!==false&&(GYM_IDS.includes(day.id)||day.id==="L")){const n=blocks.reduce((a,b)=>a+b.ex.length,0);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!rs.quita.includes(e.id))})).filter(b=>b.ex.length);soft=blocks.reduce((a,b)=>a+b.ex.length,0)<n}
+  if(rs&&opts.soft!==false&&(GYM_IDS.includes(day.id)||day.id==="L"||day.id==="D-act")){const n=blocks.reduce((a,b)=>a+b.ex.length,0);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!rs.quita.includes(e.id))})).filter(b=>b.ex.length);soft=blocks.reduce((a,b)=>a+b.ex.length,0)<n}
   if(opts.short){
     blocks=blocks.filter((b,i)=>i===0||b.id.endsWith("1")||b.id.endsWith("2")).map(b=>({...b,ex:b.ex.map(e=>({...e,sets:Math.min(e.sets,2),presc:e.presc.replace(/^\d+ ×/,Math.min(e.sets,2)+" ×")}))}));
   }
@@ -1867,7 +1867,7 @@ function openAlarm(){
 }
 /* ===== Molestia activa: la app recomienda y adapta, tú decides ===== */
 const INJ_AVOID={
- isquio:["nordico","rdl","sprint-rampa","lateral-sprint","a-progres","reactiva","frenada","cod-180","cod-react","rsa","v-sprint","clean","clean-act","d-aprox","longitud","salto-manc","patinador","a-cajon","a-salto","d-salto","v-cmj","caida","salto-lat","v-lat","h-isquio","bulgara","pista-remate","pista-globo","globo-react","d-globo","globo-pies"],
+ isquio:["v-skip","nordico","rdl","sprint-rampa","lateral-sprint","a-progres","reactiva","frenada","cod-180","cod-react","rsa","v-sprint","clean","clean-act","d-aprox","longitud","salto-manc","patinador","a-cajon","a-salto","d-salto","v-cmj","caida","salto-lat","v-lat","h-isquio","bulgara","pista-remate","pista-globo","globo-react","d-globo","globo-pies"],
  gemelo:["a-cajon","a-salto","d-salto","v-cmj","pogos","d-saltitos","v-skip","patinador","longitud","salto-manc","caida","salto-lat","v-lat","sprint-rampa","lateral-sprint","reactiva","frenada","cod-180","cod-react","rsa","v-sprint","a-progres","gemelo-pie","soleo-sent","pista-remate","pista-globo"],
  lumbar:["rdl","clean","clean-act","d-aprox","slam","landmine-rot","hipthrust"],
  hombro:["push-press","b-aprox","lanz-rot","lanz-cabeza","lanz-pecho","lanz-lat","flex-plio","press-db","slam","landmine-press","pista-remate"],
@@ -4480,9 +4480,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.19c";
+const APP_VERSION="2026.12.19d";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🩹","La activación previa al partido ya respeta una molestia: con el isquio marcado no te saca saltos ni salidas.","2026.12.19d"],
  ["💪","Nueva sesión «Gimnasio extra» (una hora) para un día suelto: glúteo y cadera, rodilla, press y remo, core y hombro, sin saltos ni sprints. En Hoy, pulsa «Gimnasio extra».","2026.12.19a"],
  ["➡️","En cada ejercicio ves abajo cuál es el siguiente (con su prescripción) o si es el último de la sesión.","2026.12.17b"],
  ["🦵","Vuelta del isquio en 3 escalones (21-12, 28-12 y 4-1): la app quita en cada uno lo que aún no toca y lo ves en Hoy. En Hoy puedes hacerla completa si quieres.","2026.12.17a"],
