@@ -924,10 +924,24 @@ const MINI={
    px("p-clamshell","Almeja con goma (clamshell)","{S} × 15 por lado","Tumbado de lado, pies juntos: abre la rodilla sin girar la cadera.","clamshell band",2,["reps"],{reps:15},0),
    px("p-abd-lado","Abducción tumbado de lado","{S} × 12 por lado","Pierna estirada arriba y algo atrás, punta al frente.","side lying hip abduction band",2,["reps"],{reps:12},0),
    px("p-patada","Extensión de cadera a cuatro apoyos","{S} × 12 por lado","Lleva el talón atrás y arriba sin arquear la lumbar.","quadruped hip extension",2,["reps"],{reps:12},20)]}]}};
-/* Tarjeta de Hoy: las dos mini sesiones y cuántas llevas esta semana */
+/* Tarjeta de Hoy: las sesiones aparte (mini y gimnasio extra), con el ojo para verlas antes de ir */
+const extraById=id=>id==="L"?FREE:MINI[id];
 function miniCard(){
   const m=monday(), n=id=>S.sessions.filter(s=>s.dayId===id&&s.status!=="en curso"&&new Date(s.start)>=m).length;
-  return `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow">Cadena posterior · aparte de tu sesión</div>${Object.values(MINI).map(d=>`<button class="ghostbtn" data-act="mini" data-id="${d.id}">🦵 ${d.corto} (≈${estimateMinutes(materialize(d,new Date()))}') · ${n(d.id)}/${d.meta} esta semana</button>`).join("")}</section>`}
+  const row=(d,main)=>`<div style="display:grid;grid-template-columns:1fr auto;gap:8px">${main}<button class="ghostbtn" style="width:auto;padding-left:14px;padding-right:14px" data-act="ses-view" data-id="${d.id}" aria-label="Ver qué lleva ${d.corto||"Gimnasio extra"}">👁 Ver</button></div>`;
+  return `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow">Aparte de tu sesión</div>${Object.values(MINI).map(d=>row(d,`<button class="ghostbtn" data-act="mini" data-id="${d.id}">🦵 ${d.corto} (≈${estimateMinutes(materialize(d,new Date()))}') · ${n(d.id)}/${d.meta}</button>`)).join("")}${row(FREE,`<div class="ghostbtn" style="pointer-events:none">💪 Gimnasio extra (≈${estimateMinutes(materialize(FREE,new Date()))}')</div>`)}</section>`}
+function openSesView(id){
+  const base=extraById(id); if(!base)return; const d=materialize(base,new Date());
+  $("#dayview")?.remove();
+  const el=document.createElement("div"); el.className="sheet"; el.id="dayview";
+  el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(d.title)}">
+   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="eyebrow">Solo para mirar</div><h2 class="title" style="font-size:28px">${esc(d.title)}</h2></div><button class="iconbtn" data-act="day-close" aria-label="Cerrar">${ICON.x}</button></div>
+   <p class="muted" style="margin:0">${esc(d.sub)}</p>
+   <div class="hstats">${stat("≈"+estimateMinutes(d),"minutos")}${stat(d.blocks.reduce((a,b)=>a+b.ex.length,0),"ejercicios")}</div>
+   ${d.blocks.map(b=>blockCard(b,d.adj,"Previsto")).join("")}
+  </div>`;
+  $("#layer").appendChild(el);
+}
 const calfSore=date=>{const a=+addDays(date,-7),b=+date,rec=s=>+new Date(s.start)>=a&&+new Date(s.start)<b&&s.pain&&s.pain.gemelo>=4;return S.sessions.some(rec)||((S.health&&S.health.workouts)||[]).some(rec)};
 function addCalf(blocks,id,date,low){
   const c=CALF[id]; if(!c||date<CALF_FROM||calfSore(date))return blocks;
@@ -4513,9 +4527,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20b";
+const APP_VERSION="2026.12.20c";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["👁","En Hoy, botón «Ver» para mirar lo que lleva cada mini sesión y el Gimnasio extra sin empezarlas.","2026.12.20c"],
  ["🎬","Vídeos cortos en español en los 15 ejercicios de las mini sesiones de cadena posterior.","2026.12.20b"],
  ["🦵","Dos mini sesiones de cadena posterior en Hoy (Pie y tobillo · Cadera e isquio), con su contador semanal. Se hacen aparte: no mueven tu sesión de gimnasio.","2026.12.20a"],
  ["🩹","La activación previa al partido ya respeta una molestia: con el isquio marcado no te saca saltos ni salidas.","2026.12.19d"],
@@ -4711,6 +4726,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.reason){F.reason=t.dataset.reason;document.querySelectorAll("[data-reason]").forEach(b=>{const on=b===t;b.style.background=on?"var(--ball)":"var(--surface)";b.style.color=on?"var(--ballInk)":"var(--muted)"});return}
   switch(t.dataset.act){
     case "start":startSession();break;
+    case "ses-view":openSesView(t.dataset.id);break;
     case "mini":startSession(materialize(MINI[t.dataset.id],new Date()));break;
     case "close":closePlayer();break;
     case "go":go();break;
