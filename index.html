@@ -2349,6 +2349,7 @@ function renderHoy(){
   $("#view").innerHTML=`<div class="stack">
    <header style="padding-top:8px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div><div class="eyebrow">${now.toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})}</div><h1 class="big">Hoy</h1></div><button class="iconbtn" data-act="settings" aria-label="Ajustes y novedades" style="font-size:20px">⚙︎</button></header>
    ${weekStrip(weekDI(0),0)}
+   ${gliveBox()}
    ${snRescueCard()}
    ${resumeCard()}
    ${needGCard()}
@@ -3174,7 +3175,7 @@ function drawPre(){
    <div class="card" style="padding:20px;margin:8px 0 18px">
      <div style="color:var(--ball);font-weight:600">${ICON.drop} Glucosa ahora · obligatoria</div>
      <div style="display:flex;align-items:baseline;gap:8px"><input id="g-pre" inputmode="numeric" enterkeyhint="done" placeholder="—" value="${esc(P.gText)}" aria-label="Glucosa en mg/dL" style="background:none;border:0;outline:0;font:italic 800 76px/1 var(--display);width:170px;font-variant-numeric:tabular-nums;color:var(--text)"><span class="muted" style="font-weight:600">mg/dL</span></div>
-     <p id="g-src" class="small muted" style="margin:4px 0 0">${P.gText&&P.gText===P.gAuto?(P.gSrc?P.gSrc+" ":"Leída de Salud. "):P.gText?"":"Escríbela si no la ha importado el atajo. "}¿Y la flecha del Libre?</p>
+     <p id="g-src" class="small muted" style="margin:4px 0 0">${P.gText&&P.gText===P.gAuto?(P.gSrc?P.gSrc+" ":"Última lectura guardada. "):P.gText?"":"Escríbela si no la ha importado el atajo. "}¿Y la flecha del Libre?</p>
      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px">${GTR.map(x=>`<button data-act="gtr" data-k="${x.k}" aria-pressed="${P.gTrend===x.k}" aria-label="${x.t}" style="padding:11px 0;border-radius:14px;font:700 20px var(--body);background:${P.gTrend===x.k?"var(--ball)":"rgba(255,255,255,.07)"};color:${P.gTrend===x.k?"var(--ballInk)":"var(--text)"}">${x.a}</button>`).join("")}</div>
      ${glGuideHtml()}
      <ul class="small muted" style="margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:2px"><li>Azúcar rápido a mano y la alarma baja de LibreLink activada.</li><li>Si has tenido una hipoglucemia grave en las últimas 24 h, hoy no entrenes.</li></ul>
@@ -3254,6 +3255,7 @@ function drawPlayer(){
      <div class="pl-head"><b>${esc(st.b.title)}</b><span>Bloque ${bi+1} de ${bl.length} · serie ${P.i+1} de ${P.steps.length}</span></div>
      <span class="pl-time num" id="elapsed">0:00</span></div>
    <div class="pl-prog" aria-hidden="true">${bl.map(o=>`<i class="${o.now?"now":""}" style="flex:${o.n}"><b style="width:${Math.round(100*(o.done+(o.now?0.5:0))/o.n)}%"></b></i>`).join("")}</div>
+   ${gliveBox()}
    <div class="scroll">
      <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">${kindHtml(st.b)}<span class="small muted" style="text-align:right">${esc(noteOf(st.b))}</span></div>
      ${st.b.ex.length>1?`<div class="circ">${st.b.ex.map((x,k)=>{const left=P.steps.slice(P.i).some(s=>s.e===x&&s.b===st.b);return `<span class="${x.id===e.id?"on":left?"":"dn"}">${k+1}. ${esc(x.name)}</span>`}).join("")}</div>`:""}
@@ -3786,7 +3788,7 @@ function saveSession(){
   }
   if(okG(gb))s.gBefore=gb;
   Object.assign(s,{fuel:$("[data-act=fuel]")?fuelOut():null,minutes:mins,rpe:F.rpe,status:$("#f-partial").checked?"parcial":"completa",reason:$("#f-partial").checked?F.reason:null,gAfter:okG(gl)?gl:null,note:$("#f-note").value.trim(),knee:+$("#f-knee").value,pain:Object.keys(F.pain).length?{...F.pain}:null});
-  save(); snapNow(); const sm=sessionSummary(s); closePlayer(); render(); showSummary(sm); setTimeout(()=>checkBadges(),4200);
+  save(); snapNow(); gliveSync(); const sm=sessionSummary(s); closePlayer(); render(); showSummary(sm); setTimeout(()=>checkBadges(),4200);
   if(s.knee>=4)toast("Rodilla con molestia: mañana sin saltos y, si sigue, consúltalo con tu fisio.");
   else{const z=PAINZ.find(z=>s.pain&&s.pain[z.k]>=4);if(z)toast(`${z.n} con molestia: ${z.tip}`)}
 }
@@ -4531,10 +4533,51 @@ async function gliveFetch(){
     const v=Math.round(+j.mgdl), min=Math.round((Date.now()-new Date(j.hora))/60000);
     if(!(v>=20&&v<=600)||!isFinite(min))return {fallo:"lectura no válida"};
     if(min>15)return {fallo:`la última lectura es de hace ${min} min`};
-    return {v,min:Math.max(0,min),trend:[null,"down2","down","flat","up","up2"][j.tendencia]||null};
+    gliveStore(+new Date(j.hora),v);
+    return {v,ms:+new Date(j.hora),min:Math.max(0,min),trend:[null,"down2","down","flat","up","up2"][j.tendencia]||null};
   }catch(e){return {fallo:"sin conexión"}}
   finally{clearTimeout(to)}
 }
+/* Cada lectura se apunta como las demás: sirve para el informe y para la casilla si falla la siguiente */
+function gliveStore(ms,v){const k=Math.floor(ms/6e4);if(!S.health.glucose.some(g=>Math.floor(+new Date(g.t)/6e4)===k)){S.health.glucose.push({t:new Date(ms).toISOString(),v});GC=null;save()}}
+/* Glucosa a la vista en Hoy y durante la sesión: se refresca cada minuto con la app abierta */
+let gliveLast=null, gliveAsked=0, gliveBusy=false, gliveLow=false;
+function gliveInner(){
+  const r=gliveLast; if(!r)return `<span class="muted">Leyendo el Libre…</span>`;
+  if(r.fallo)return `<span class="muted">Libre sin dato: ${esc(r.fallo)}</span>`;
+  const min=Math.max(0,Math.round((Date.now()-r.ms)/60000)), g=glGuide(r.v,r.trend), a=GTR.find(x=>x.k===r.trend);
+  if(min>15)return `<span class="muted">Libre sin dato desde hace ${min} min</span>`;
+  return `<b class="num" style="font:800 30px var(--display);color:${g?g.c:"var(--text)"}">${r.v}</b> <b>${a?a.a:""}</b> <span class="small muted">mg/dL · ${min<1?"ahora":`hace ${min} min`}</span>${r.v<90?`<div class="small" style="color:var(--heart);font-weight:700">Baja: mira el Libre y sigue tu pauta.</div>`:""}`;
+}
+const gliveBox=()=>gliveKey()?`<div class="glive card" style="padding:8px 14px;margin:8px 0">🩸 ${gliveInner()}</div>`:"";
+const glivePaint=()=>document.querySelectorAll(".glive").forEach(n=>{n.innerHTML="🩸 "+gliveInner()});
+async function gliveTick(force){
+  if(!gliveKey()||gliveBusy||document.visibilityState==="hidden")return;
+  glivePaint();
+  if(!force&&Date.now()-gliveAsked<55000)return;
+  gliveBusy=true;gliveAsked=Date.now();
+  try{gliveLast=await gliveFetch()}finally{gliveBusy=false}
+  glivePaint();
+  const low=!gliveLast.fallo&&gliveLast.v<90;
+  if(low&&!gliveLow&&P&&P.start){toast(`Glucosa ${gliveLast.v}: para, mira el Libre y sigue tu pauta`);if(navigator.vibrate)navigator.vibrate([300,100,300])}
+  if(!gliveLast.fallo)gliveLow=low;
+}
+/* Informe para el entrenador: se manda solo a tu servidor cuando cambia algo */
+const GLIVE_INF="https://n8n.arnpropiedades.com/webhook/plan-padel-informe", GLIVE_SIG="planpadel-glusync";
+let gliveSending=false;
+async function gliveSync(){
+  const k=gliveKey(); if(!k||gliveSending||!S.sessions.length)return;
+  const data={version:APP_VERSION,noches:S.nights||{},sesiones:S.sessions.filter(s=>s.status!=="en curso"),series:S.sets,cuerpo:S.body||[],tests:S.tests||{},saltos:S.jumps||[],pauta:S.endo||null,molestias:S.painFu||{},mapaCuerpo:S.painLog||[],entrenador:S.coach||{},padelPrevisto:S.pad||[],competiciones:S.comps||[]};
+  const base=JSON.stringify(data); let h=0; for(let i=0;i<base.length;i++)h=(h*31+base.charCodeAt(i))|0;
+  const sig=base.length+":"+h; if(localStorage.getItem(GLIVE_SIG)===sig)return;
+  const g0=Date.now()-14*864e5, GB=new Map(); gArr().filter(g=>g.ms>=g0).forEach(g=>{const n=Math.floor(g.ms/9e5);if(!GB.has(n))GB.set(n,{t:new Date(g.ms).toISOString(),v:Math.round(g.v)})});
+  gliveSending=true;
+  try{const r=await fetch(GLIVE_INF,{method:"POST",headers:{"X-Plan-Key":k,"Content-Type":"application/json"},body:JSON.stringify({exportado:new Date().toISOString(),...data,salud:{...S.health,glucose:[...GB.values()]}})});
+    if(r.ok&&(await r.json()).ok)localStorage.setItem(GLIVE_SIG,sig)}
+  catch(e){} /* sin conexión: se vuelve a intentar en un minuto */
+  finally{gliveSending=false}
+}
+const gliveBoot=()=>{setInterval(()=>{gliveTick();gliveSync()},20000);document.addEventListener("visibilitychange",()=>{gliveTick(true);gliveSync()});setTimeout(()=>{gliveTick(true);gliveSync()},1500)};
 const gliveWhen=r=>`Del Libre, ${r.min<1?"ahora mismo":`hace ${r.min} min`}.`;
 /* Antes de empezar: solo rellena si no has escrito nada tú */
 async function glivePre(p){
@@ -4559,7 +4602,7 @@ async function gliveFin(){
 function gliveSettings(){
   const has=!!gliveKey();
   return `<div style="display:flex;flex-direction:column;gap:6px"><label for="glu-key" style="font-weight:600">🩸 Glucosa del Libre automática</label>
-    <span class="small muted">${has?"Conectada en este iPhone.":"Pega aquí tu clave de conexión."} Rellena la glucosa al empezar y al terminar.</span>
+    <span class="small muted">${has?"Conectada en este iPhone.":"Pega aquí tu clave de conexión."} La ves en Hoy y en la sesión, rellena las casillas y envía tus registros a tu servidor para tu entrenador.</span>
     ${has?"":`<input id="glu-key" type="password" autocomplete="off" autocapitalize="off" placeholder="Clave">`}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${has?`<button class="ghostbtn small" data-act="glu-test">Probar</button><button class="ghostbtn small" data-act="glu-off">Desconectar</button>`:`<button class="ghostbtn small" data-act="glu-save">Guardar clave</button>`}</div>
     <span class="small muted" id="glu-msg"></span></div>`;
@@ -4567,8 +4610,8 @@ function gliveSettings(){
 async function gliveAct(act){
   const msg=t=>{const n=$("#glu-msg");if(n)n.textContent=t};
   if(act==="glu-save"){const k=($("#glu-key")?.value||"").trim();if(!k)return msg("Pega primero la clave.");localStorage.setItem(GLIVE_KEY,k)}
-  if(act==="glu-off"){if(!confirm("¿Desconectar la glucosa automática de este iPhone?"))return;localStorage.removeItem(GLIVE_KEY)}
-  if(act!=="glu-test"){$("#settings")?.remove();openSettings();return}
+  if(act==="glu-off"){if(!confirm("¿Desconectar la glucosa automática de este iPhone?"))return;localStorage.removeItem(GLIVE_KEY);localStorage.removeItem(GLIVE_SIG);gliveLast=null}
+  if(act!=="glu-test"){$("#settings")?.remove();openSettings();render();gliveTick(true);gliveSync();return}
   msg("Leyendo…");const r=await gliveFetch();msg(r.fallo?`No funciona: ${r.fallo}.`:`Funciona: ${r.v} mg/dL. ${gliveWhen(r)}`);
 }
 /* ============ NOVEDADES Y AJUSTES ============ */
@@ -4583,9 +4626,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20e";
+const APP_VERSION="2026.12.20f";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["📡","Con la conexión puesta: tu glucosa en Hoy y durante la sesión, y tus registros llegan solos a tu entrenador.","2026.12.20f"],
  ["🩸","La glucosa del Libre puede rellenarse sola al empezar y al terminar. Se conecta en Ajustes con tu clave; si falla, la escribes como siempre.","2026.12.20e"],
  ["👁","En Hoy, botón «Ver» para mirar lo que lleva cada mini sesión, el Gimnasio extra y el entreno en casa sin empezarlos.","2026.12.20d"],
  ["🎬","Vídeos cortos en español en los 15 ejercicios de las mini sesiones de cadena posterior.","2026.12.20b"],
@@ -5030,6 +5074,7 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted(
 /* Una sesión «en curso» abandonada (más de 6 h sin series) se guarda como parcial: así cuenta en tu semana y tu carga */
 try{S.sessions.filter(s=>s.status==="en curso").forEach(o=>{const ts=S.sets.filter(x=>x.sid===o.id).map(x=>+new Date(x.t));if(Date.now()-Math.max(+new Date(o.start),...ts)>6*36e5)closeAsPartial(o)})}catch(e){}
 render();
+gliveBoot();
 setTimeout(snBoot,900);
 setTimeout(()=>checkBadges(S.seenVersion!==APP_VERSION),1500);
 if(S.seenVersion!==APP_VERSION)setTimeout(()=>{if(!$("#layer").children.length)openWhatsNew()},600);
