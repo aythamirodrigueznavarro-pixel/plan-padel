@@ -925,11 +925,11 @@ const MINI={
    px("p-abd-lado","Abducción tumbado de lado","{S} × 12 por lado","Pierna estirada arriba y algo atrás, punta al frente.","side lying hip abduction band",2,["reps"],{reps:12},0),
    px("p-patada","Extensión de cadera a cuatro apoyos","{S} × 12 por lado","Lleva el talón atrás y arriba sin arquear la lumbar.","quadruped hip extension",2,["reps"],{reps:12},20)]}]}};
 /* Tarjeta de Hoy: las sesiones aparte (mini y gimnasio extra), con el ojo para verlas antes de ir */
-const extraById=id=>id==="L"?FREE:MINI[id];
+const extraById=id=>id==="L"?FREE:id==="H"?HOME:MINI[id];
 function miniCard(){
   const m=monday(), n=id=>S.sessions.filter(s=>s.dayId===id&&s.status!=="en curso"&&new Date(s.start)>=m).length;
-  const row=(d,main)=>`<div style="display:grid;grid-template-columns:1fr auto;gap:8px">${main}<button class="ghostbtn" style="width:auto;padding-left:14px;padding-right:14px" data-act="ses-view" data-id="${d.id}" aria-label="Ver qué lleva ${d.corto||"Gimnasio extra"}">👁 Ver</button></div>`;
-  return `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow">Aparte de tu sesión</div>${Object.values(MINI).map(d=>row(d,`<button class="ghostbtn" data-act="mini" data-id="${d.id}">🦵 ${d.corto} (≈${estimateMinutes(materialize(d,new Date()))}') · ${n(d.id)}/${d.meta}</button>`)).join("")}${row(FREE,`<div class="ghostbtn" style="pointer-events:none">💪 Gimnasio extra (≈${estimateMinutes(materialize(FREE,new Date()))}')</div>`)}</section>`}
+  const row=(d,main)=>`<div style="display:grid;grid-template-columns:1fr auto;gap:8px">${main}<button class="ghostbtn" style="width:auto;padding-left:14px;padding-right:14px" data-act="ses-view" data-id="${d.id}" aria-label="Ver qué lleva ${d.corto||(d.id==="H"?"En casa":"Gimnasio extra")}">👁 Ver</button></div>`;
+  return `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow">Aparte de tu sesión</div>${Object.values(MINI).map(d=>row(d,`<button class="ghostbtn" data-act="mini" data-id="${d.id}">🦵 ${d.corto} (≈${estimateMinutes(materialize(d,new Date()))}') · ${n(d.id)}/${d.meta}</button>`)).join("")}${row(FREE,`<div class="ghostbtn" style="pointer-events:none">💪 Gimnasio extra (≈${estimateMinutes(materialize(FREE,new Date()))}')</div>`)}${row(HOME,`<div class="ghostbtn" style="pointer-events:none">🏠 Entreno en casa (≈${estimateMinutes(materialize(HOME,new Date()))}')</div>`)}</section>`}
 function openSesView(id){
   const base=extraById(id); if(!base)return; const d=materialize(base,new Date());
   $("#dayview")?.remove();
@@ -4527,10 +4527,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20c";
+const APP_VERSION="2026.12.20d";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
- ["👁","En Hoy, botón «Ver» para mirar lo que lleva cada mini sesión y el Gimnasio extra sin empezarlas.","2026.12.20c"],
+ ["👁","En Hoy, botón «Ver» para mirar lo que lleva cada mini sesión, el Gimnasio extra y el entreno en casa sin empezarlos.","2026.12.20d"],
  ["🎬","Vídeos cortos en español en los 15 ejercicios de las mini sesiones de cadena posterior.","2026.12.20b"],
  ["🦵","Dos mini sesiones de cadena posterior en Hoy (Pie y tobillo · Cadera e isquio), con su contador semanal. Se hacen aparte: no mueven tu sesión de gimnasio.","2026.12.20a"],
  ["🩹","La activación previa al partido ya respeta una molestia: con el isquio marcado no te saca saltos ni salidas.","2026.12.19d"],
