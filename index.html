@@ -4568,7 +4568,7 @@ const GLIVE_INF="https://n8n.arnpropiedades.com/webhook/plan-padel-informe", GLI
 let gliveSending=false;
 async function gliveSync(){
   const k=gliveKey(); if(!k||gliveSending||!S.sessions.length)return;
-  const data={version:APP_VERSION,noches:S.nights||{},sesiones:S.sessions.filter(s=>s.status!=="en curso"),series:S.sets,cuerpo:S.body||[],tests:S.tests||{},saltos:S.jumps||[],pauta:S.endo||null,molestias:S.painFu||{},mapaCuerpo:S.painLog||[],entrenador:S.coach||{},padelPrevisto:S.pad||[],competiciones:S.comps||[]};
+  const data={version:APP_VERSION,saludAl:S.health.importedAt||null,noches:S.nights||{},sesiones:S.sessions.filter(s=>s.status!=="en curso"),series:S.sets,cuerpo:S.body||[],tests:S.tests||{},saltos:S.jumps||[],pauta:S.endo||null,molestias:S.painFu||{},mapaCuerpo:S.painLog||[],entrenador:S.coach||{},padelPrevisto:S.pad||[],competiciones:S.comps||[]};
   const base=JSON.stringify(data); let h=0; for(let i=0;i<base.length;i++)h=(h*31+base.charCodeAt(i))|0;
   const sig=base.length+":"+h; if(localStorage.getItem(GLIVE_SIG)===sig)return;
   const g0=Date.now()-14*864e5, GB=new Map(); gArr().filter(g=>g.ms>=g0).forEach(g=>{const n=Math.floor(g.ms/9e5);if(!GB.has(n))GB.set(n,{t:new Date(g.ms).toISOString(),v:Math.round(g.v)})});
@@ -4578,7 +4578,19 @@ async function gliveSync(){
   catch(e){} /* sin conexión: se vuelve a intentar en un minuto */
   finally{gliveSending=false}
 }
-const gliveBoot=()=>{setInterval(()=>{gliveTick();gliveSync()},20000);document.addEventListener("visibilitychange",()=>{gliveTick(true);gliveSync()});setTimeout(()=>{gliveTick(true);gliveSync()},1500)};
+/* Salud: el atajo «Enviar» deja los datos en el servidor y la app los recoge sola */
+const GLIVE_SAL="https://n8n.arnpropiedades.com/webhook/plan-padel-salud", GLIVE_SALAT="planpadel-salud-at";
+let gliveSalBusy=false;
+async function gliveSalud(){
+  const k=gliveKey(); if(!k||gliveSalBusy||(P&&P.start))return;
+  gliveSalBusy=true;
+  try{const r=await fetch(GLIVE_SAL,{headers:{"X-Plan-Key":k},cache:"no-store"}), j=r.ok?await r.json():null;
+    if(j&&j.ok&&j.at!==localStorage.getItem(GLIVE_SALAT)){const err=importHealth(j.texto);localStorage.setItem(GLIVE_SALAT,j.at);
+      if(!err&&!$("#layer").children.length)render()}}
+  catch(e){}
+  finally{gliveSalBusy=false}
+}
+const gliveBoot=()=>{setInterval(()=>{gliveTick();gliveSync()},20000);document.addEventListener("visibilitychange",()=>{gliveTick(true);gliveSalud();gliveSync()});setTimeout(()=>{gliveTick(true);gliveSalud();gliveSync()},1500)};
 const gliveWhen=r=>`Del Libre, ${r.min<1?"ahora mismo":`hace ${r.min} min`}.`;
 /* Antes de empezar: solo rellena si no has escrito nada tú */
 async function glivePre(p){
@@ -4628,7 +4640,7 @@ async function gliveAct(act){
     }catch(e){msg("Sin conexión con el servidor.")}
     return}
   if(act==="glu-save"){const k=($("#glu-key")?.value||"").trim();if(!k)return msg("Pega primero la clave.");localStorage.setItem(GLIVE_KEY,k)}
-  if(act==="glu-off"){if(!confirm("¿Desconectar la glucosa automática de este iPhone?"))return;localStorage.removeItem(GLIVE_KEY);localStorage.removeItem(GLIVE_SIG);localStorage.removeItem(GLIVE_LINK);gliveLast=null}
+  if(act==="glu-off"){if(!confirm("¿Desconectar la glucosa automática de este iPhone?"))return;localStorage.removeItem(GLIVE_KEY);localStorage.removeItem(GLIVE_SIG);localStorage.removeItem(GLIVE_LINK);localStorage.removeItem(GLIVE_SALAT);gliveLast=null}
   if(act!=="glu-test"){$("#settings")?.remove();openSettings();render();gliveTick(true);gliveSync();return}
   msg("Leyendo…");const r=await gliveFetch();msg(r.fallo?`No funciona: ${r.fallo}.`:`Funciona: ${r.v} mg/dL. ${gliveWhen(r)}`);
 }
@@ -4644,9 +4656,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20g";
+const APP_VERSION="2026.12.20h";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["⌚","Los datos de Salud pueden llegar solos con el atajo «Plan Pádel · Enviar»: sin copiar ni pegar.","2026.12.20h"],
  ["🔗","La cuenta de LibreLinkUp se conecta desde Ajustes, sin tocar el servidor.","2026.12.20g"],
  ["📡","Con la conexión puesta: tu glucosa en Hoy y durante la sesión, y tus registros llegan solos a tu entrenador.","2026.12.20f"],
  ["🩸","La glucosa del Libre puede rellenarse sola al empezar y al terminar. Se conecta en Ajustes con tu clave; si falla, la escribes como siempre.","2026.12.20e"],
