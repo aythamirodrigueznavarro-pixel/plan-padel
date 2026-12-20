@@ -4521,6 +4521,7 @@ function blockSumCard(now=new Date()){
 /* ============ GLUCOSA EN VIVO: la última lectura del Libre a través del servidor propio ============ */
 /* La clave se guarda aparte de S: no sale en las copias ni al exportar, y no está en el código */
 const GLIVE_URL="https://n8n.arnpropiedades.com/webhook/plan-padel-glucosa", GLIVE_KEY="planpadel-glukey";
+const GLIVE_CON="https://n8n.arnpropiedades.com/webhook/plan-padel-conectar", GLIVE_LINK="planpadel-glulink";
 const gliveKey=()=>{try{return localStorage.getItem(GLIVE_KEY)||""}catch(e){return ""}};
 async function gliveFetch(){
   const k=gliveKey(); if(!k)return {fallo:"sin clave"};
@@ -4605,12 +4606,29 @@ function gliveSettings(){
     <span class="small muted">${has?"Conectada en este iPhone.":"Pega aquí tu clave de conexión."} La ves en Hoy y en la sesión, rellena las casillas y envía tus registros a tu servidor para tu entrenador.</span>
     ${has?"":`<input id="glu-key" type="password" autocomplete="off" autocapitalize="off" placeholder="Clave">`}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${has?`<button class="ghostbtn small" data-act="glu-test">Probar</button><button class="ghostbtn small" data-act="glu-off">Desconectar</button>`:`<button class="ghostbtn small" data-act="glu-save">Guardar clave</button>`}</div>
+    ${has?`<details ${localStorage.getItem(GLIVE_LINK)?"":"open"} style="margin-top:4px"><summary style="font-weight:600">Cuenta de LibreLinkUp ${localStorage.getItem(GLIVE_LINK)?"· conectada":"· falta conectarla"}</summary>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      <input id="glu-mail" type="email" autocomplete="username" autocapitalize="off" placeholder="Correo de LibreLinkUp">
+      <input id="glu-pass" type="password" autocomplete="current-password" autocapitalize="off" placeholder="Contraseña de LibreLinkUp">
+      <button class="ghostbtn small" data-act="glu-link">Conectar</button>
+      <span class="small muted">La contraseña se usa solo para entrar; no se guarda.</span></div></details>`:""}
     <span class="small muted" id="glu-msg"></span></div>`;
 }
 async function gliveAct(act){
   const msg=t=>{const n=$("#glu-msg");if(n)n.textContent=t};
+  if(act==="glu-link"){
+    const email=($("#glu-mail")?.value||"").trim(), password=$("#glu-pass")?.value||"";
+    if(!email||!password)return msg("Escribe el correo y la contraseña.");
+    msg("Conectando…");
+    try{const r=await fetch(GLIVE_CON,{method:"POST",headers:{"X-Plan-Key":gliveKey(),"Content-Type":"application/json"},body:JSON.stringify({email,password})}), j=await r.json();
+      if(!j.ok)return msg(`No ha entrado: ${j.fallo||"error del servidor"}.`);
+      localStorage.setItem(GLIVE_LINK,"1");const p=$("#glu-pass");if(p)p.value="";
+      const g=await gliveFetch();msg(g.fallo?`Conectado, pero ${g.fallo}.`:`Conectado: ${g.v} mg/dL. ${gliveWhen(g)}`);
+      render();gliveTick(true);
+    }catch(e){msg("Sin conexión con el servidor.")}
+    return}
   if(act==="glu-save"){const k=($("#glu-key")?.value||"").trim();if(!k)return msg("Pega primero la clave.");localStorage.setItem(GLIVE_KEY,k)}
-  if(act==="glu-off"){if(!confirm("¿Desconectar la glucosa automática de este iPhone?"))return;localStorage.removeItem(GLIVE_KEY);localStorage.removeItem(GLIVE_SIG);gliveLast=null}
+  if(act==="glu-off"){if(!confirm("¿Desconectar la glucosa automática de este iPhone?"))return;localStorage.removeItem(GLIVE_KEY);localStorage.removeItem(GLIVE_SIG);localStorage.removeItem(GLIVE_LINK);gliveLast=null}
   if(act!=="glu-test"){$("#settings")?.remove();openSettings();render();gliveTick(true);gliveSync();return}
   msg("Leyendo…");const r=await gliveFetch();msg(r.fallo?`No funciona: ${r.fallo}.`:`Funciona: ${r.v} mg/dL. ${gliveWhen(r)}`);
 }
@@ -4626,9 +4644,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20f";
+const APP_VERSION="2026.12.20g";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🔗","La cuenta de LibreLinkUp se conecta desde Ajustes, sin tocar el servidor.","2026.12.20g"],
  ["📡","Con la conexión puesta: tu glucosa en Hoy y durante la sesión, y tus registros llegan solos a tu entrenador.","2026.12.20f"],
  ["🩸","La glucosa del Libre puede rellenarse sola al empezar y al terminar. Se conecta en Ajustes con tu clave; si falla, la escribes como siempre.","2026.12.20e"],
  ["👁","En Hoy, botón «Ver» para mirar lo que lleva cada mini sesión, el Gimnasio extra y el entreno en casa sin empezarlos.","2026.12.20d"],
@@ -4871,7 +4890,7 @@ document.addEventListener("click",e=>{
     case "imp-close":$("#imp")?.remove();break;
     case "imp-paste":(async()=>{try{const txt=await navigator.clipboard.readText();if(!txt){$("#imp-err").textContent="El portapapeles está vacío: ejecuta antes el atajo.";return}const err=importHealth(txt);if(err){$("#imp-err").textContent=err}else{$("#imp")?.remove();render()}}catch(e){$("#imp-err").textContent="El iPhone no ha dejado leer el portapapeles. Abre «Si el botón no funciona» y pégalo a mano."}})();break;
     case "imp-go":{const err=importHealth($("#imp-txt").value);if(err){$("#imp-err").textContent=err}else{$("#imp").remove();render()}break}
-    case "glu-save": case "glu-test": case "glu-off":gliveAct(t.dataset.act);break;
+    case "glu-save": case "glu-test": case "glu-off": case "glu-link":gliveAct(t.dataset.act);break;
     case "export":exportData();break;
     case "export-share":shareExport();break;
     case "snaps":openSnaps();break;
