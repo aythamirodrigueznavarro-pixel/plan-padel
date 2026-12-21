@@ -2626,6 +2626,7 @@ function progResumen(){
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghostbtn small" data-act="wsum">📊 Resumen de la semana</button><button class="ghostbtn small" data-act="bsum">🏁 Resumen del bloque</button></div>
    ${testsCard()}
    ${readyCard()}
+   ${hiposCard()}
    <section class="card"><div class="eyebrow" style="margin-bottom:6px">Tus sesiones en esta app</div>
      ${done.length?done.slice(0,PROG_ALL?200:8).map(s=>`<div class="row"><div style="min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.title)}</div><div class="small muted">${new Date(s.start).toLocaleDateString("es-ES",{day:"numeric",month:"short"})}${s.status==="parcial"?` · <span style="color:var(--warn)">Parcial${s.reason?" · "+esc(s.reason):""}</span>`:""}${s.gBefore?` · ${Math.round(s.gBefore)}→${s.gAfter?Math.round(s.gAfter):"—"} mg/dL`:""}${fuelTxt(s.fuel)?" · "+fuelTxt(s.fuel):""}</div>${s.note?`<div class="small" style="color:var(--text);margin-top:2px">📝 ${esc(s.note)}</div>`:""}</div><div class="num" style="text-align:right"><b style="font-size:20px">${s.rpe*s.minutes}</b><div class="small muted">RPE ${s.rpe} · ${s.minutes}'</div><button class="chip" style="background:var(--surface2);color:var(--muted);margin-top:4px" data-act="ses-edit" data-id="${esc(s.id)}">✏️ Corregir</button></div></div>`).join(""):'<p class="small muted" style="margin:0">Aquí aparecerá cada sesión que guardes, con su RPE, su carga y tu glucosa antes y después.</p>'}
      ${done.length>8?`<button class="ghostbtn small" style="margin-top:12px" data-act="ses-all">${PROG_ALL?"Ver solo las últimas":`Ver las ${Math.min(done.length,200)} sesiones`}</button>`:""}
@@ -4550,7 +4551,7 @@ function gliveInner(){
   if(min>15)return `<span class="muted">Libre sin dato desde hace ${min} min</span>`;
   return `<b class="num" style="font:800 30px var(--display);color:${g?g.c:"var(--text)"}">${r.v}</b> <b>${a?a.a:""}</b> <span class="small muted">mg/dL · ${min<1?"ahora":`hace ${min} min`}</span>${r.v<90?`<div class="small" style="color:var(--heart);font-weight:700">Baja: mira el Libre y sigue tu pauta.</div>`:""}`;
 }
-const gliveBox=()=>gliveKey()?`<div class="glive card" style="padding:8px 14px;margin:8px 0">🩸 ${gliveInner()}</div>`:"";
+const gliveBox=()=>gliveKey()?`<div class="card" style="padding:8px 14px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="glive">🩸 ${gliveInner()}</span><button class="ghostbtn small" data-act="hipo-open" style="white-space:nowrap">＋ Hipo</button></div>`:"";
 const glivePaint=()=>document.querySelectorAll(".glive").forEach(n=>{n.innerHTML="🩸 "+gliveInner()});
 async function gliveTick(force){
   if(!gliveKey()||gliveBusy||document.visibilityState==="hidden")return;
@@ -4561,14 +4562,14 @@ async function gliveTick(force){
   glivePaint();
   const low=!gliveLast.fallo&&gliveLast.v<90;
   if(low&&!gliveLow&&P&&P.start){toast(`Glucosa ${gliveLast.v}: para, mira el Libre y sigue tu pauta`);if(navigator.vibrate)navigator.vibrate([300,100,300])}
-  if(!gliveLast.fallo)gliveLow=low;
+  if(!gliveLast.fallo){gliveLow=low;hipoAuto(gliveLast)}
 }
 /* Informe para el entrenador: se manda solo a tu servidor cuando cambia algo */
 const GLIVE_INF="https://n8n.arnpropiedades.com/webhook/plan-padel-informe", GLIVE_SIG="planpadel-glusync";
 let gliveSending=false;
 async function gliveSync(){
   const k=gliveKey(); if(!k||gliveSending||!S.sessions.length)return;
-  const data={version:APP_VERSION,saludAl:S.health.importedAt||null,noches:S.nights||{},sesiones:S.sessions.filter(s=>s.status!=="en curso"),series:S.sets,cuerpo:S.body||[],tests:S.tests||{},saltos:S.jumps||[],pauta:S.endo||null,molestias:S.painFu||{},mapaCuerpo:S.painLog||[],entrenador:S.coach||{},padelPrevisto:S.pad||[],competiciones:S.comps||[]};
+  const data={version:APP_VERSION,saludAl:S.health.importedAt||null,hipos:S.hipos||[],noches:S.nights||{},sesiones:S.sessions.filter(s=>s.status!=="en curso"),series:S.sets,cuerpo:S.body||[],tests:S.tests||{},saltos:S.jumps||[],pauta:S.endo||null,molestias:S.painFu||{},mapaCuerpo:S.painLog||[],entrenador:S.coach||{},padelPrevisto:S.pad||[],competiciones:S.comps||[]};
   const base=JSON.stringify(data); let h=0; for(let i=0;i<base.length;i++)h=(h*31+base.charCodeAt(i))|0;
   const sig=base.length+":"+h; if(localStorage.getItem(GLIVE_SIG)===sig)return;
   const g0=Date.now()-14*864e5, GB=new Map(); gArr().filter(g=>g.ms>=g0).forEach(g=>{const n=Math.floor(g.ms/9e5);if(!GB.has(n))GB.set(n,{t:new Date(g.ms).toISOString(),v:Math.round(g.v)})});
@@ -4644,6 +4645,64 @@ async function gliveAct(act){
   if(act!=="glu-test"){$("#settings")?.remove();openSettings();render();gliveTick(true);gliveSync();return}
   msg("Leyendo…");const r=await gliveFetch();msg(r.fallo?`No funciona: ${r.fallo}.`:`Funciona: ${r.v} mg/dL. ${gliveWhen(r)}`);
 }
+/* ============ HIPOS Y GLUCOSA TRAS EL DEPORTE ============ */
+/* Solo registra: no aconseja ni calcula nada. Las lecturas del Libre ya se guardan solas con la app abierta;
+   aquí se anotan las bajadas (a mano o solas) y se ve qué pasó 2 h después de cada actividad. */
+const hiposLog=()=>{if(!Array.isArray(S.hipos))S.hipos=[];return S.hipos};
+const HIPO_CTX=["durante el deporte","tras el deporte","de noche","después de comer","otra situación"];
+function hipoCtx(ms){
+  if(P&&P.start)return "durante el deporte";
+  const a=activities().filter(x=>{const fin=x.start+(x.min||0)*6e4;return fin<=ms&&ms-fin<=6*36e5});
+  if(a.length)return "tras el deporte";
+  const h=new Date(ms).getHours(); return h<7||h>=23?"de noche":"otra situación";
+}
+function hipoAdd(v,ms,ctx,note,auto){
+  const L=hiposLog(); L.push({t:new Date(ms).toISOString(),v:Math.round(v),ctx,note:note||"",auto:!!auto});
+  L.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0); if(L.length>300)L.splice(0,L.length-300); save();
+}
+/* Si el Libre marca menos de 70 con la app abierta y no hay otra anotada hace menos de 45 min, se anota sola */
+function hipoAuto(r){
+  if(!r||r.fallo||!(r.v<70))return;
+  const L=hiposLog(); if(L.length&&r.ms-+new Date(L[L.length-1].t)<45*6e4)return;
+  hipoAdd(r.v,r.ms,hipoCtx(r.ms),"",true); toast(`Anoto la bajada de ${r.v} en tus hipos`);
+}
+function hipoOpen(){
+  $("#hipo")?.remove();
+  const live=gliveLast&&!gliveLast.fallo&&(Date.now()-gliveLast.ms)<=15*6e4?gliveLast.v:"";
+  const el=document.createElement("div");el.className="sheet";el.id="hipo";
+  el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Anotar una hipoglucemia">
+   <div style="display:flex;justify-content:space-between;align-items:center"><h2 class="title" style="font-size:26px">Anotar una hipo</h2><button class="iconbtn" data-act="hipo-close" aria-label="Cerrar">${ICON.x}</button></div>
+   <div class="field"><label for="hp-v">Glucosa (mg/dL)</label><input id="hp-v" inputmode="numeric" placeholder="mg/dL" value="${live}"></div>
+   <div class="field"><label for="hp-c">¿Cuándo fue?</label><select id="hp-c">${HIPO_CTX.map(c=>`<option>${c}</option>`).join("")}</select></div>
+   <div class="field"><label for="hp-n">Nota (opcional)</label><input id="hp-n" maxlength="80" placeholder="p. ej. pádel de 60 min"></div>
+   <button class="ballbtn" data-act="hipo-save">Guardar</button>
+   <div class="small muted">Solo queda anotada. Para tratarla, tu pauta y tu Libre.</div></div>`;
+  $("#layer").appendChild(el); $("#hp-c").value=hipoCtx(Date.now());
+}
+function hipoSave(){
+  const v=+String($("#hp-v").value||"").replace(",",".");
+  if(!(v>=20&&v<=100)){toast("Pon la glucosa en mg/dL, entre 20 y 100");return}
+  hipoAdd(v,Date.now(),$("#hp-c").value,$("#hp-n").value.trim(),false);
+  $("#hipo")?.remove(); toast("Hipo anotada"); render();
+}
+/* Tarjeta de Progreso: glucosa al acabar y 2 h después de cada actividad, y las hipos de los últimos días */
+function hiposCard(){
+  const now=Date.now(), fday=ms=>new Date(ms).toLocaleDateString("es-ES",{day:"numeric",month:"short"});
+  const acts=activities().filter(x=>x.min>0&&x.start+x.min*6e4<now).slice(-6).reverse();
+  const rows=acts.map(x=>{
+    const fin=x.start+x.min*6e4, g2=now-fin>=135*6e4?gAt(fin+120*6e4,25*6e4):null, mn=gMin(fin,fin+3*36e5);
+    const T=(ACT_CATS[x.cat]||{}).n||x.label||"Deporte";
+    return `<div class="row"><div style="min-width:0"><div style="font-weight:600">${esc(T)}</div><div class="small muted">${fday(x.start)} · ${x.min} min</div></div>
+      <div class="small" style="text-align:right">Al acabar ${x.gA!=null?Math.round(x.gA):"—"} · a las 2 h ${g2!=null?Math.round(g2):"—"}<br><span class="muted">Mínima en 3 h: ${mn?Math.round(mn.v):"—"}</span></div></div>`}).join("");
+  const L=hiposLog(), rec=L.filter(h=>now-+new Date(h.t)<=14*864e5), last=L.slice(-5).reverse();
+  const hl=last.map(h=>`<div class="row"><div style="min-width:0"><b class="num">${h.v}</b> <span class="small muted">mg/dL · ${esc(h.ctx||"")}${h.note?" · "+esc(h.note):""}${h.auto?" · anotada sola":""}</span></div><div class="small muted">${fday(+new Date(h.t))}</div></div>`).join("");
+  return `<section class="card"><div class="eyebrow" style="margin-bottom:6px">Glucosa tras el deporte y bajadas</div>
+   ${rows||`<div class="small muted">Aún no hay actividades con glucosa. Con la app abierta, las lecturas del Libre se guardan solas.</div>`}
+   <div class="small muted" style="margin:8px 0 4px">Solo hay lectura a las 2 h si tenías la app abierta entonces.</div>
+   <div style="font-weight:600;margin-top:8px">Hipos: ${rec.length} en los últimos 14 días</div>${hl}
+   ${rec.length>=3?`<div class="small" style="color:var(--warn)">Se repiten: coméntalo con tu endocrino antes de recortar comida.</div>`:""}
+   <button class="ghostbtn small" style="margin-top:8px" data-act="hipo-open">＋ Anotar una hipo</button></section>`;
+}
 /* ============ NOVEDADES Y AJUSTES ============ */
 /* Con una ventana abierta, la página de debajo queda fija: en el iPhone el dedo movía la pantalla principal en vez de la ventana */
 let lockY=null;const _scrollTo=window.scrollTo.bind(window);
@@ -4656,9 +4715,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20h";
+const APP_VERSION="2026.12.20i";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🩸","Nuevo botón «＋ Hipo» junto a tu glucosa, y en Progreso ves la glucosa al acabar y a las 2 h de cada actividad. Si el Libre marca menos de 70 con la app abierta, se anota sola. Solo registra: no te aconseja.","2026.12.20i"],
  ["⌚","Los datos de Salud pueden llegar solos con el atajo «Plan Pádel · Enviar»: sin copiar ni pegar.","2026.12.20h"],
  ["🔗","La cuenta de LibreLinkUp se conecta desde Ajustes, sin tocar el servidor.","2026.12.20g"],
  ["📡","Con la conexión puesta: tu glucosa en Hoy y durante la sesión, y tus registros llegan solos a tu entrenador.","2026.12.20f"],
@@ -4903,6 +4963,9 @@ document.addEventListener("click",e=>{
     case "imp-close":$("#imp")?.remove();break;
     case "imp-paste":(async()=>{try{const txt=await navigator.clipboard.readText();if(!txt){$("#imp-err").textContent="El portapapeles está vacío: ejecuta antes el atajo.";return}const err=importHealth(txt);if(err){$("#imp-err").textContent=err}else{$("#imp")?.remove();render()}}catch(e){$("#imp-err").textContent="El iPhone no ha dejado leer el portapapeles. Abre «Si el botón no funciona» y pégalo a mano."}})();break;
     case "imp-go":{const err=importHealth($("#imp-txt").value);if(err){$("#imp-err").textContent=err}else{$("#imp").remove();render()}break}
+    case "hipo-open":hipoOpen();break;
+    case "hipo-close":$("#hipo")?.remove();break;
+    case "hipo-save":hipoSave();break;
     case "glu-save": case "glu-test": case "glu-off": case "glu-link":gliveAct(t.dataset.act);break;
     case "export":exportData();break;
     case "export-share":shareExport();break;
