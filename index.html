@@ -856,7 +856,7 @@ function b2Blocks(day,date,w,opts){
   const satComp=day.id==="A"&&!!compOn(addDays(monday(date),5));
   const sunLite=day.id==="D"&&addDays(date,2).getDay()===0&&!!compOn(addDays(date,2))&&!compOn(addDays(date,1));
   const isT=sameDay(date,new Date()), compTom=isT&&opts&&opts.compete!=null?!!opts.compete:!!compOn(addDays(date,1));
-  const playing=day.id==="B"&&(playsOn(date)||(isT&&opts&&(opts.matchSoon===true||opts.matchLater===true))), rsa=day.id==="B"&&!playing&&!heavy&&!compTom; /* sin sprints si juegas hoy o compites mañana */
+  const playing=day.id==="B"&&(playsOn(date)||(isT&&opts&&(opts.matchSoon===true||opts.matchLater===true))), ret=softOn(date)?SOFT:retStage(date), noSprint=!!(opts&&((Array.isArray(opts.inj)&&opts.inj.includes("rsa"))||(ret&&opts.soft!==false&&ret.quita.includes("rsa")))), rsa=day.id==="B"&&!playing&&!heavy&&!compTom&&!noSprint; /* sin sprints si juegas hoy, compites mañana o el isquio los quita: entonces vuelve la rotación */
   const bl=day.blocks.filter(b=>!(b.weeks&&!b.weeks.includes(w))&&(b.when==="satComp"?satComp:b.when==="rsa"?rsa:b.when==="norsa"?!rsa:true))
     .map(b=>{const o=b.wk&&b.wk[w];return o?{...b,...o}:b})
     .map(b=>({...b,ex:b.ex.map(e=>{let x=e.wk&&e.wk[w]?{...e,...e.wk[w]}:e;if(sunLite&&x.lite)x={...x,...x.lite};return x}).filter(e=>!(heavy&&day.id==="A"&&e.plyo))}))
@@ -4715,9 +4715,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20i";
+const APP_VERSION="2026.12.20j";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🔧","Arreglado: cuando el isquio quita los sprints, la sesión B recupera el bloque de rotación y core (landmine press y Pallof).","2026.12.20j"],
  ["🩸","Nuevo botón «＋ Hipo» junto a tu glucosa, y en Progreso ves la glucosa al acabar y a las 2 h de cada actividad. Si el Libre marca menos de 70 con la app abierta, se anota sola. Solo registra: no te aconseja.","2026.12.20i"],
  ["⌚","Los datos de Salud pueden llegar solos con el atajo «Plan Pádel · Enviar»: sin copiar ni pegar.","2026.12.20h"],
  ["🔗","La cuenta de LibreLinkUp se conecta desde Ajustes, sin tocar el servidor.","2026.12.20g"],
