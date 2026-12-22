@@ -987,10 +987,22 @@ const softOn=date=>{const k=localKey(date);return k>=SOFT.desde&&k<=SOFT.hasta};
 /* Vuelta escalonada tras la elongación del isquio (revisada por dos agentes, 17-12): por criterios, no por fecha */
 const RET_COM=["lateral-sprint","sprint-rampa","a-progres","reactiva","frenada","cod-180","cod-react","cod-frena","rsa","v-sprint","patinador","salto-lat","v-lat","caida"];
 const RET=[
- {desde:"2026-12-21",hasta:"2026-12-27",t:"Vuelta del isquio · escalón 1 (hasta el 27-12)",quita:[...RET_COM,"nordico","bulgara","longitud","salto-manc","a-cajon","clean","clean-act","d-aprox","globo-pies","globo-react","d-globo","bici-int"],txt:"Fuerza completa con el peso muerto rumano moderado, pero sin sprints, frenadas, cambios de dirección ni saltos con aterrizaje fuerte. Carrera solo recta y suave (70-80 %). Pádel solo suave: peloteo, sin carreras explosivas ni estiradas."},
+ {desde:"2026-12-21",hasta:"2026-12-27",t:"Vuelta del isquio · escalón 1 (hasta el 27-12)",quita:[...RET_COM,"nordico","bulgara","longitud","salto-manc","a-cajon","clean","clean-act","d-aprox","globo-pies","globo-react","d-globo","bici-int","a-salto","d-salto","v-cmj","d-saltitos"],txt:"Fuerza, pero sin sprints, frenadas, cambios de dirección ni saltos con aterrizaje fuerte. Carrera solo recta y suave (70-80 %). Pádel solo suave: peloteo, sin carreras explosivas ni estiradas."},
  {desde:"2026-12-28",hasta:"2027-01-03",t:"Vuelta del isquio · escalón 2 (28-12 al 3-1)",quita:[...RET_COM,"globo-react"],txt:"Vuelven el curl nórdico asistido, la búlgara con poca carga, los saltos al cajón y las cargadas, si el escalón 1 fue limpio. Carrera recta y progresivos, nada de 90 % sostenido ni frenadas fuertes. Pádel solo suave hasta el 3-1."},
  {desde:"2027-01-04",hasta:"2027-01-24",t:"Vuelta del isquio · escalón 3 (4 al 24-1)",quita:["reactiva","cod-react","rsa","v-sprint"],txt:"Vuelven las frenadas controladas, los cambios de dirección amplios y los sprints al 90-95 %. Siguen fuera las salidas reactivas y los sprints máximos hasta finales de enero, con el visto bueno del fisio."}];
-const retStage=date=>{const k=localKey(date);return RET.find(r=>k>=r.desde&&k<=r.hasta)||null};
+/* Se sube de escalón solo con 7 días sin dolor de isquio (3 o más): si lo hubo, te quedas en el anterior */
+const isqReciente=date=>[...S.sessions.map(s=>[s.start,s.pain]),...S.health.workouts.map(w=>[w.start,w.pain]),...(Array.isArray(S.painLog)?S.painLog:[]).filter(x=>x&&x.z).map(x=>[x.t,{[x.z]:+x.v}])]
+  .some(([t,p])=>{const d=new Date(t),dif=date-d;return p&&p.isquio>=3&&dif>=0&&dif<7*864e5&&!injQuitada((S.injOff||{}).isquio,d)});
+const retStage=date=>{const k=localKey(date),i=RET.findIndex(r=>k>=r.desde&&k<=r.hasta);if(i<0)return null;
+  return i>0&&isqReciente(date)?{...RET[i-1],t:RET[i-1].t.replace(/\(.*\)/,"(te quedas: dolor hace menos de 7 días)")}:RET[i]};
+/* Si al quitar ejercicios un bloque pierde su pareja, que no siga llamándose contraste ni se quede sin descanso */
+function tidyBlocks(blocks,full){
+  return blocks.map(b=>{const o=full[b.id];if(!o||b.id.endsWith("0")||b.ex.length>=o||!/contraste|superserie|\+|isométrico/i.test(b.title||""))return b;
+    const n=Math.max(...b.ex.map(e=>e.sets)),solo=b.ex.length===1,pesado=b.ex.find(e=>e.barbell),core=b.ex.some(e=>/pallof|plancha/.test(e.id));
+    const ex=b.ex.map((e,i)=>i<b.ex.length-1?e:{...e,rest:Math.max(e.rest||0,solo&&pesado?150:90)});
+    return {...b,ex,title:solo?ex[0].name:core?"Fuerza + core (sin saltos)":"Fuerza + complemento",note:`${n} ${n===1?"ronda":"rondas"}`,mat:"",tip:core?"El Pallof es de core: aguantas sin que el cable te gire. No es un ejercicio de pecho.":""};
+  });
+}
 const retPie="Para subir: sin dolor durante ni a las 24 h, y el test de carrera suave sin molestia. Si algo pincha, vuelves al escalón anterior.";
 function materialize(day,date=new Date(),opts={}){
   const bk=blockOf(date), w=blockWeek(date), W=weekInfo(date);
@@ -1015,10 +1027,12 @@ function materialize(day,date=new Date(),opts={}){
     return {...e,sets,defaults:d,presc};
   })}));
   if(!opts.short)blocks=addCalf(blocks,base.id,date,deload||!!fl.sunLite);
-  if(Array.isArray(opts.inj)&&opts.inj.length&&(GYM_IDS.includes(base.id)||base.id==="L"||base.id==="D-act")){const av=new Set(opts.inj);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!av.has(e.id))})).filter(b=>b.ex.length)} /* molestia activa: sin lo que carga esa zona */
+  const full=Object.fromEntries(blocks.map(b=>[b.id,b.ex.length]));
+  if(Array.isArray(opts.inj)&&opts.inj.length&&(GYM_IDS.includes(base.id)||base.id==="L"||base.id==="D-act"||base.id==="H")){const av=new Set(opts.inj);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!av.has(e.id))})).filter(b=>b.ex.length)} /* molestia activa: sin lo que carga esa zona */
   let soft=false;
   const rs=softOn(date)?SOFT:retStage(date);
   if(rs&&opts.soft!==false&&(GYM_IDS.includes(day.id)||day.id==="L"||day.id==="D-act")){const n=blocks.reduce((a,b)=>a+b.ex.length,0);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!rs.quita.includes(e.id))})).filter(b=>b.ex.length);soft=blocks.reduce((a,b)=>a+b.ex.length,0)<n}
+  blocks=tidyBlocks(blocks,full);
   if(opts.short){
     blocks=blocks.filter((b,i)=>i===0||b.id.endsWith("1")||b.id.endsWith("2")).map(b=>({...b,ex:b.ex.map(e=>({...e,sets:Math.min(e.sets,2),presc:e.presc.replace(/^\d+ ×/,Math.min(e.sets,2)+" ×")}))}));
   }
@@ -1028,7 +1042,9 @@ function materialize(day,date=new Date(),opts={}){
   const bNote=boosted.length?"🎾 Por tu diario de partidos: "+boosted.map(x=>`+1 serie de ${x.e.name.charAt(0).toLowerCase()+x.e.name.slice(1)} (marcaste «${(FAILS.find(f=>f.k===x.fb.f)||{n:x.fb.f}).n}» en ${x.fb.n} de ${x.fb.of} partidos)`).join("; ")+".":"";
   const nn=[...(fl.notes||[]),...(bNote?[bNote]:[])];
   const sub=nn.length?nn.join(" ")+" "+base.sub:base.sub;
-  return {...base,sub,blocks,week:w,weekText:W.t,short:!!opts.short,mid,block:bk.n,adj:adjN?adj:0,soft};
+  const sinSaltos=soft||(Array.isArray(opts.inj)&&opts.inj.length>0); /* el título no promete lo que no sale */
+  const title=sinSaltos?String(base.title).replace("contraste pesado, frenadas y rodilla","fuerza y rodilla"):base.title;
+  return {...base,title,sub,blocks,week:w,weekText:W.t,short:!!opts.short,mid,block:bk.n,adj:adjN?adj:0,soft};
 }
 function softCard(){
   const now=new Date(),base=todayBase(),rs=softOn(now)?SOFT:retStage(now);if(!rs||!GYM_IDS.includes(base.id))return "";
@@ -1913,7 +1929,7 @@ function openAlarm(){
 }
 /* ===== Molestia activa: la app recomienda y adapta, tú decides ===== */
 const INJ_AVOID={
- isquio:["v-skip","nordico","rdl","sprint-rampa","lateral-sprint","a-progres","reactiva","frenada","cod-180","cod-react","rsa","v-sprint","clean","clean-act","d-aprox","longitud","salto-manc","patinador","a-cajon","a-salto","d-salto","v-cmj","caida","salto-lat","v-lat","h-isquio","bulgara","pista-remate","pista-globo","globo-react","d-globo","globo-pies"],
+ isquio:["v-skip","nordico","rdl","sprint-rampa","lateral-sprint","a-progres","reactiva","frenada","cod-180","cod-react","rsa","v-sprint","clean","clean-act","d-aprox","d-saltitos","longitud","salto-manc","patinador","a-cajon","a-salto","d-salto","v-cmj","caida","salto-lat","v-lat","h-isquio","bulgara","pista-remate","pista-globo","globo-react","d-globo","globo-pies"],
  gemelo:["a-cajon","a-salto","d-salto","v-cmj","pogos","d-saltitos","v-skip","patinador","longitud","salto-manc","caida","salto-lat","v-lat","sprint-rampa","lateral-sprint","reactiva","frenada","cod-180","cod-react","rsa","v-sprint","a-progres","gemelo-pie","soleo-sent","pista-remate","pista-globo"],
  lumbar:["rdl","clean","clean-act","d-aprox","slam","landmine-rot","hipthrust"],
  hombro:["push-press","b-aprox","lanz-rot","lanz-cabeza","lanz-pecho","lanz-lat","flex-plio","press-db","slam","landmine-press","pista-remate"],
@@ -1921,11 +1937,11 @@ const INJ_AVOID={
 /* «Ya no me molesta» solo tapa lo apuntado antes de pulsarlo (las marcas antiguas guardaban solo el día) */
 const injQuitada=(off,d)=>!!off&&(off.length>10?new Date(off)>=d:off>=localKey(d));
 function injZones(now=new Date()){
-  const last={}, days={};
+  const last={}, days={}, max={};
   [...S.sessions.filter(s=>s.status!=="en curso").map(s=>({start:s.start,p:s.pain||{}})),...S.health.workouts.filter(w=>w.padel&&w.pain).map(w=>({start:w.start,p:w.pain})),...(Array.isArray(S.painLog)?S.painLog:[]).filter(x=>x&&x.z).map(x=>({start:x.t,p:{[x.z]:+x.v}}))]
     .filter(x=>{const d=new Date(x.start);return d<=now&&now-d<10*864e5}).sort((a,b)=>new Date(a.start)-new Date(b.start))
-    .forEach(x=>Object.entries(x.p).forEach(([z,v])=>{if(!INJ_AVOID[z])return;last[z]={z,v,d:new Date(x.start)};if(v>=3)(days[z]=days[z]||new Set()).add(localKey(new Date(x.start)))}));
-  return Object.values(last).map(o=>({...o,serio:o.v>=7||(days[o.z]||new Set()).size>=2})).filter(o=>o.v>=4&&!injQuitada((S.injOff||{})[o.z],o.d));
+    .forEach(x=>Object.entries(x.p).forEach(([z,v])=>{if(!INJ_AVOID[z])return;max[z]=Math.max(max[z]||0,+v||0);last[z]={z,v,d:new Date(x.start)};if(v>=3)(days[z]=days[z]||new Set()).add(localKey(new Date(x.start)))}));
+  return Object.values(last).map(o=>({...o,serio:o.v>=7||(days[o.z]||new Set()).size>=2})).filter(o=>(o.v>=4||(o.v>=3&&max[o.z]>=4))&&!injQuitada((S.injOff||{})[o.z],o.d));
 }
 const injAvoid=()=>[...new Set(injZones().flatMap(o=>INJ_AVOID[o.z]))];
 const effInj=()=>{const o=dayOpts();return o.inj!=null?!!o.inj:injZones().length>0};
@@ -3159,7 +3175,7 @@ function readinessBlock(){
    ${msg?`<div class="small" style="color:var(--text);font-weight:600">${msg}</div>`:""}
    ${legsDay?`<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:10px">${jumpStatusHtml()}<button class="ghostbtn small" data-act="jump-open">📏 ${js.today?"Añadir otro salto":"Medir el salto (30 s, opcional)"}</button></div>`:""}
    ${(r&&r.lvl!=="verde"||jTired||pc)&&!short&&!P.day.part?`<button class="ghostbtn small" data-act="pre-short">Cambiar a la versión corta</button>`:""}
-   ${(P.day.id==="A"||P.day.id==="D")&&!short&&!P.day.part&&!injZones().some(o=>["isquio","gemelo","hombro"].includes(o.z))?`<button class="ghostbtn small" data-act="pre-pista">${P.day.pista?"✓ Puente a pista añadido (quitar)":"🎾 Añadir puente a pista (opcional, 10-15')"}</button>${P.day.pista?"":`<div class="small muted">Si hoy puedes pasar luego por la pista: remates y retroceso al globo con el cuerpo fresco. Es opcional.</div>`}`:""}
+   ${(P.day.id==="A"||P.day.id==="D")&&!short&&!P.day.part&&!retStage(new Date())&&!injZones().some(o=>["isquio","gemelo","hombro"].includes(o.z))?`<button class="ghostbtn small" data-act="pre-pista">${P.day.pista?"✓ Puente a pista añadido (quitar)":"🎾 Añadir puente a pista (opcional, 10-15')"}</button>${P.day.pista?"":`<div class="small muted">Si hoy puedes pasar luego por la pista: remates y retroceso al globo con el cuerpo fresco. Es opcional.</div>`}`:""}
    ${GYM_IDS.includes(P.day.id)&&!P.day.part&&!P.day.extra?`<button class="ghostbtn small" data-act="vers">❓ ¿Qué cambia en la versión corta o intermedia?</button>`:""}
    ${!short&&!P.day.mid&&!P.day.part&&!P.day.extra?(mi=>mi?`<button class="ghostbtn small" data-act="pre-mid">⏱ Voy justo de tiempo: sesión intermedia (≈${mi.m}' en vez de ${mi.n}')</button>`:"")(midInfo()):""}
    ${P.day.mid?`<div class="small" style="color:var(--ok);font-weight:600">✓ Sesión intermedia: mismos pesos, menos series y, a veces, sin algún bloque accesorio</div>`:""}
@@ -4744,9 +4760,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20l";
+const APP_VERSION="2026.12.20m";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🩹","Sesiones revisadas: los bloques que pierden los saltos ya no se llaman «contraste», la protección del isquio sigue con molestia 3 y no subes de escalón sin 7 días sin dolor.","2026.12.20m"],
  ["✏️","Ya puedes corregir una sesión guardada: Progreso → tus sesiones → «Corregir».","2026.12.20l"],
  ["🎵","La app ya no corta tu música: por defecto no habla ni toma el audio. Se cambia en Ajustes, «Dejar sonar mi música».","2026.12.20k"],
  ["🔧","Arreglado: cuando el isquio quita los sprints, la sesión B recupera el bloque de rotación y core (landmine press y Pallof).","2026.12.20j"],
