@@ -3212,10 +3212,14 @@ let awakeVid=null;
 function awakeVideo(on){try{
   if(on){if(!awakeVid){awakeVid=document.createElement("video");awakeVid.src=AWAKE_MP4;awakeVid.muted=true;awakeVid.loop=true;awakeVid.playsInline=true;awakeVid.setAttribute("playsinline","");awakeVid.setAttribute("muted","");awakeVid.setAttribute("aria-hidden","true");awakeVid.style.cssText="position:fixed;width:1px;height:1px;opacity:0.01;pointer-events:none;left:0;bottom:0";document.body.appendChild(awakeVid)}const pr=awakeVid.play();pr&&pr.catch(()=>{})}
   else if(awakeVid){awakeVid.pause();awakeVid.remove();awakeVid=null}}catch(e){}}
+/* «Dejar sonar mi música» (activado de serie): sin voz, sin pista de audio y sin el vídeo de respaldo si basta con el Wake Lock */
+const musicOn=()=>!(S.prefs&&S.prefs.music===false);
 async function keepAwake(){
   if(!P)return;
-  awakeVideo(true);
-  try{if("wakeLock" in navigator&&!(wakeLock&&!wakeLock.released))wakeLock=await navigator.wakeLock.request("screen")}catch(e){}
+  if(!musicOn()||!("wakeLock" in navigator))awakeVideo(true); /* sin Wake Lock hace falta el vídeo, ya */
+  let ok=false;
+  try{if("wakeLock" in navigator){if(!(wakeLock&&!wakeLock.released))wakeLock=await navigator.wakeLock.request("screen");ok=true}}catch(e){}
+  if(P&&musicOn())awakeVideo(!ok);
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&P&&P.start)keepAwake()});
 /* Cada toque durante la sesión reactiva el respaldo (por si un vídeo de YouTube lo pausó) */
@@ -3227,8 +3231,8 @@ let actx=null;
 function audioUnlock(){audioMode();try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=="running")actx.resume()}catch(e){}}
 /* Con el ajuste «Sonar en silencio», la sesión de audio pasa a «playback»: suena aunque el iPhone esté en silencio
    (iOS 17 o posterior). Puede pausar la música de otra app, por eso es opcional. */
-function audioIdle(){try{if(actx&&actx.state==="running")actx.suspend();if(navigator.audioSession)navigator.audioSession.type="auto"}catch(e){}}
-function audioMode(){try{if(navigator.audioSession)navigator.audioSession.type=S.prefs&&S.prefs.loud?"playback":"ambient"}catch(e){}}
+function audioIdle(){try{if(actx&&actx.state==="running")actx.suspend();if(navigator.audioSession)navigator.audioSession.type=musicOn()?"ambient":"auto"}catch(e){}}
+function audioMode(){try{if(navigator.audioSession)navigator.audioSession.type=S.prefs&&S.prefs.loud&&!musicOn()?"playback":"ambient"}catch(e){}}
 /* iOS deja el audio «interrumpido» al salir y volver: se reactiva con el siguiente toque */
 ["click","touchend"].forEach(ev=>document.addEventListener(ev,()=>{if(P&&P.start)audioUnlock()},{passive:true}));
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&P&&P.start)audioUnlock()});
@@ -3821,7 +3825,8 @@ function rampHtml(e,kg){
 }
 /* Voz: dice el siguiente ejercicio y avisa cuando quedan 10 segundos. Se apaga en Ajustes. */
 const SAID=[];
-const voiceOn=()=>!(S.prefs&&S.prefs.voice===false);
+const voiceOn=()=>!musicOn()&&!(S.prefs&&S.prefs.voice===false); /* la voz del iPhone corta la música */
+audioMode(); /* desde el arranque: la app mezcla su sonido con el tuyo */
 function say(t){
   if(!voiceOn()||!t)return; SAID.push(t); if(SAID.length>20)SAID.shift();
   try{const sy=window.speechSynthesis;if(!sy||typeof SpeechSynthesisUtterance==="undefined")return;
@@ -3846,7 +3851,7 @@ function restWav(sec){
   return new Blob([b],{type:"audio/wav"});
 }
 function restTrack(sec){
-  restTrackStop(); if(!(S.prefs&&S.prefs.loud)||!(sec>=8)||sec>900)return;
+  restTrackStop(); if(musicOn()||!(S.prefs&&S.prefs.loud)||!(sec>=8)||sec>900)return;
   try{restAud=restAud||new Audio();restUrl=URL.createObjectURL(restWav(sec));restAud.src=restUrl;restAud.dataset.on="1";
     const p=restAud.play();if(p&&p.catch)p.catch(()=>{if(restAud)restAud.dataset.on=""});
     try{if(navigator.mediaSession&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:"Descanso",artist:"Plan Pádel"})}catch(_){}}catch(e){}
@@ -4715,9 +4720,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20j";
+const APP_VERSION="2026.12.20k";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🎵","La app ya no corta tu música: por defecto no habla ni toma el audio. Se cambia en Ajustes, «Dejar sonar mi música».","2026.12.20k"],
  ["🔧","Arreglado: cuando el isquio quita los sprints, la sesión B recupera el bloque de rotación y core (landmine press y Pallof).","2026.12.20j"],
  ["🩸","Nuevo botón «＋ Hipo» junto a tu glucosa, y en Progreso ves la glucosa al acabar y a las 2 h de cada actividad. Si el Libre marca menos de 70 con la app abierta, se anota sola. Solo registra: no te aconseja.","2026.12.20i"],
  ["⌚","Los datos de Salud pueden llegar solos con el atajo «Plan Pádel · Enviar»: sin copiar ni pegar.","2026.12.20h"],
@@ -4893,6 +4899,8 @@ function openSettings(){
    <button class="ghostbtn" data-act="help-rir">❓ Qué son el RIR y el RPE</button>
    <button class="ghostbtn" data-act="endo-open">🩺 Mi pauta del endocrino</button>
    ${gliveSettings()}
+   <div style="display:flex;flex-direction:column;gap:4px"><label style="display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:600">🎵 Dejar sonar mi música <input type="checkbox" id="pref-music" ${musicOn()?"checked":""} style="width:22px;height:22px"></label>
+     <span class="small muted">Activado, la app no corta Spotify ni Apple Music: no habla y el pitido no suena con el iPhone en silencio. Los vídeos de los ejercicios sí paran la música.</span></div>
    <div style="display:flex;flex-direction:column;gap:4px"><label style="display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:600">🔔 Que el pitido suene aunque el iPhone esté en silencio o estés en otra app <input type="checkbox" id="pref-loud" ${S.prefs&&S.prefs.loud?"checked":""} style="width:24px;height:24px;flex:none;accent-color:#4c7dff"></label>
      <span class="small muted">Con esto activado, el final del descanso suena también si te has ido a mirar la glucosa a otra app. <b style="color:var(--warn)">Ojo: con esto marcado se para tu música (Apple Music). Si quieres oír música, déjalo sin marcar.</b> ${"audioSession" in navigator?"":"Este iPhone no lo permite (hace falta iOS 17 o posterior)."}</span>
      <button class="ghostbtn small" data-act="beep-test">Probar el pitido</button></div>
@@ -4930,7 +4938,7 @@ document.addEventListener("click",e=>{
     case "fuel":{const k=t.dataset.k,v=+t.dataset.v;FU[k]=FU[k]===v?null:v;fuelPaint();break}
     case "pz":{const z=t.dataset.z;if(!F)break;if(F.pain[z]!=null)delete F.pain[z];else F.pain[z]=3;pzPaint();break}
     case "rest-add":P.restEnd+=15000;P.restTotal+=15;P.cd=null;restTrack((P.restEnd-Date.now())/1000);tick();break;
-    case "voice-test":say("Así suena la voz. Después: sentadilla. Serie 2 de 4. 60 kilos.");break;
+    case "voice-test":if(musicOn()){toast("Desactiva «Dejar sonar mi música» para oír la voz");break}say("Así suena la voz. Después: sentadilla. Serie 2 de 4. 60 kilos.");break;
     case "hold":if(P.hold)break;if(P.restEnd){P.restEnd=0;restBack();$("#rest")?.remove();restTrackStop()}startHold();break;
     case "hold-stop":P.hold=null;$("#hold")?.remove();break;
     case "undo-set":case "later":{const t0=performance.now();if(P&&P.lastTap&&t0-P.lastTap<700)break; /* un doble toque no borra dos series */
@@ -5144,6 +5152,7 @@ document.addEventListener("input",e=>{
   if(e.target.id==="ph-a"||e.target.id==="ph-b"){openPhotoCompare($("#ph-a").value,$("#ph-b").value)}
   if(e.target.id==="libreview"&&e.target.files[0]){const f=e.target.files[0];const r=new FileReader();r.onload=()=>{toast(importLibreView(String(r.result)));render()};r.readAsText(f);e.target.value=""}
   if(e.target.id==="renpho"&&e.target.files[0]){const f=e.target.files[0];const r=new FileReader();r.onload=()=>{const m=importRenpho(String(r.result));toast(m);render()};r.readAsText(f);e.target.value=""}
+  if(e.target.id==="pref-music"){S.prefs=S.prefs||{};S.prefs.music=e.target.checked;save();audioMode();restTrackStop();toast(e.target.checked?"Tu música no se corta":"La app puede usar la voz")}
   if(e.target.id==="pref-voice"){S.prefs=S.prefs||{};S.prefs.voice=e.target.checked;save();toast(e.target.checked?"Voz activada":"Voz apagada");if(e.target.checked)say("Voz activada")}
   if(e.target.id==="pref-loud"){S.prefs=S.prefs||{};S.prefs.loud=e.target.checked;save();toast(e.target.checked?"Sonará también en silencio":"En silencio no sonará")}
   if(e.target.id==="g-pre"&&P&&!P.start){P.gText=e.target.value;const gg=$("#g-guide");if(gg)gg.outerHTML=glGuideHtml()}
