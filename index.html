@@ -484,7 +484,7 @@ const WEEK_INFO={1:{t:"Semana 1 · aprendes los pesos",rir:1,sets:0},2:{t:"Seman
 /* Bloque 2 · Transformación: semana 1 con margen (RIR +1), 2 la escrita, 3 la más dura (RIR −1, mínimo 1),
    4 descarga activa: misma intensidad y ~40 % menos series */
 const B2_START=new Date(2026,11,21);
-const WEEK_INFO2={1:{t:"Semana 1 · aprendes los ejercicios nuevos",rir:1,sets:0},2:{t:"Semana 2 · carga",rir:0,sets:0},3:{t:"Semana 3 · la más exigente",rir:-1,sets:0,rirMin:1},4:{t:"Semana 4 · descarga activa",rir:0,sets:0,mul:0.6}};
+const WEEK_INFO2={1:{t:"Semana 1 · aprendes los ejercicios nuevos",rir:1,sets:0},2:{t:"Semana 2 · carga",rir:0,sets:0},3:{t:"Semana 3 · la más exigente",rir:-1,sets:0,rirMin:1},4:{t:"Semana 4 · descarga activa",rir:1,sets:0,mul:0.6}};
 const WEEK_INFO3={1:{t:"Semana 1 · intensidad de partido",rir:0,sets:0},2:{t:"Semana 2 · la más intensa",rir:-1,sets:0,rirMin:1},3:{t:"Semana 3 · pico: menos series, máxima calidad",rir:0,sets:0,mul:0.75},4:{t:"Semana 4 · puesta a punto y tests",rir:1,sets:0,mul:0.5}};
 /* Bloques de 4 semanas desde el 23-11-2026: 1 Acumulación (23-11), 2 Transformación (21-12), 3 Realización (18-01)
    y luego el ciclo vuelve a empezar (bloque 4 = Acumulación con tus pesos de ese momento, y así siempre). tpl = qué sesiones usa */
@@ -654,7 +654,7 @@ const EXTRA={
  D:{id:"xd",mat:"Balón de 5 kg que bote y la rampa.",title:"Extra · potencia",note:"Opcional · 3 rondas",ex:[
   ex("slam","Balón al suelo (slam)","{S} × 5","Balón de 5 kg que bota. Brazos arriba estirado y lánzalo al suelo con todo el cuerpo, lo más fuerte que puedas.","medicine ball slam",3,["kg","reps"],{kg:5,reps:5},30),
   ex("sprint-rampa","Sprint en rampa","{S} × 1 de 10 m","Al 100 % y vuelves andando.","hill sprint acceleration",3,["reps"],{reps:1},60)]}};
-const extraFor=d=>d&&!(d.b2&&(d.id==="A"||d.id==="D"||d.week===4))?EXTRA[d.id]:null;
+const extraFor=d=>d&&!d.arriba&&!(d.b2&&(d.id==="A"||d.id==="D"||d.week===4))?EXTRA[d.id]:null;
 /* Cansancio al final repetido en pista (3 veces o más y en la mitad de los partidos de 2 semanas): en la D de los bloques 2 y 3 se ofrece bici */
 function needFin(d){if(!d||d.id!=="D"||d.short||d.week===4||blockOf().tpl<2)return false;const a=+addDays(new Date(),-14),L=((S.health&&S.health.workouts)||[]).filter(w=>w.padel&&Array.isArray(w.fails)&&+new Date(w.start)>=a),n=L.filter(w=>w.fails.includes("final")).length;return n>=3&&n/L.length>=0.5}
 function withFin(day){const e={...exOf(SESSION_D,"bici-int"),sets:6,presc:"6 × 20\" fuerte / 40\" suave"};return {...day,fin:true,blocks:[...day.blocks,{id:"xf",mat:"Bici estática.",title:"Opcional · aguantar hasta el final",note:"6 rondas",ex:[e]}]}}
@@ -703,7 +703,8 @@ const B2A={id:"A",wd:1,b2:1,title:"A · Piernas: contraste pesado, frenadas y ro
   ex("patinador","Salto del patinador","{S} × 2 por lado · encadenado","Salta de lado a una pierna y encadena con el siguiente. Rodilla encima del pie. Una vez por semana, grábate de frente con el móvil a la altura de la rodilla.","skater jump",3,["reps"],{reps:2},90,false,{plyo:1,ct:4,wk:{
    1:{presc:"{S} × 2 por lado · aguanta la caída 2\"",cue:"Cae sobre una pierna y aguanta 2\" quieto, rodilla encima del pie."},
    3:{presc:"{S} × 2 por lado · a la señal",cue:"Sales hacia el lado que marque el modo reacción. Solo si la rodilla cumple los criterios; si no, encadenado como en la semana 2.",sets:2}}})]},
- {id:"a4",mat:"Esterilla, toalla, la Smith bloqueada abajo, un cajón y un banco.",title:"Rodilla y excéntrico",note:"2 rondas",ex:[
+ {id:"a4",mat:"Barra, esterilla, toalla, la Smith bloqueada abajo, un cajón y un banco.",title:"Rodilla y excéntrico",note:"2 rondas",ex:[
+  {...exOf(SESSION_A,"rdl"),presc:"{S} × 6 · RIR {R}",sets:2},
   {...exOf(SESSION_A,"nordico"),presc:"{S} × 4",sets:2,wk:{3:{sets:1}}},
   {...exOf(SESSION_A,"stepdown"),presc:"{S} × 6 por pierna · 3\" bajando",sets:2,rest:30,cue:"Lo más específico para tu rótula. De pie en el cajón, baja el talón de la otra pierna hasta rozar el suelo en 3\".",wk:{3:{sets:1}}},
   {...exOf(SESSION_A,"copenhague"),sets:2,rest:60,wk:{3:{sets:1}}}]},
@@ -800,7 +801,8 @@ const B3A={id:"A",wd:1,b2:1,title:"A · Piernas: fuerza máxima y frenadas a la 
  {id:"a3",mat:"Banco, 2 mancuernas, 3 m libres a los lados y el móvil delante.",title:"Una pierna rápida",note:"2 rondas",ex:[
   {...exOf(SESSION_A,"bulgara"),presc:"{S} × 3 por pierna · rápido · RIR {R}",sets:2,defaults:{kg:14,reps:3,RIR:2},rest:60,cue:"Empieza por la derecha. Baja controlado y sube lo más rápido que puedas, con la rodilla sobre el pie."},
   ex("patinador","Salto del patinador a la señal","{S} × 3 por lado","Sales hacia el lado que marque el modo reacción y clavas la caída 1\". Rodilla encima del pie.","skater jump",2,["reps"],{reps:3},90,false,{plyo:1,ct:6,react:1})]},
- {id:"a4",mat:"Un cajón y un banco.",title:"Rodilla",note:"2 rondas",ex:[
+ {id:"a4",mat:"Barra, un cajón y un banco.",title:"Rodilla",note:"2 rondas",ex:[
+  {...exOf(SESSION_A,"rdl"),presc:"{S} × 6 · RIR {R}",sets:2},
   {...exOf(SESSION_A,"stepdown"),presc:"{S} × 6 por pierna · 3\" bajando",sets:2,rest:30,cue:"Lo más específico para tu rótula. De pie en el cajón, baja el talón de la otra pierna hasta rozar el suelo en 3\"."},
   {...exOf(SESSION_A,"copenhague"),sets:2,rest:45}]}]};
 
@@ -846,17 +848,17 @@ const B3D={id:"D",wd:5,b2:1,title:"D · Potencia máxima y reacción",sub:"Pocas
 const B2={A:B2A,B:B2B,C:B2C,D:B2D,"D-act":B2ACT}, B3={A:B3A,B:B3B,C:B3C,D:B3D,"D-act":B2ACT}, BSET={2:B2,3:B3};
 (()=>{const mk=e=>{e.b2=1};[...Object.values(B2),...Object.values(B3)].forEach(d=>d.blocks.forEach(b=>{b.ex.forEach(mk);if(b.wk)Object.values(b.wk).forEach(o=>(o.ex||[]).forEach(mk))}))})();
 /* Las sesiones de la fecha: en el bloque 2, títulos y textos del bloque 2 (lo hecho conserva su texto) */
-const forDate=(d,dt)=>{const tp=d&&blockOf(dt).tpl;if(!d||tp===1)return d;const x=BSET[tp][d.id];return x?{...d,title:x.title,...(d.done?{}:{sub:x.sub})}:d};
+const forDate=(d,dt)=>{if(d&&!d.done&&hastaOk("arribaHasta",dt)&&(d.id==="A"||d.id==="D"))return {...d,title:d.id+" · Tren superior (fisio)",sub:"Sin cargar las piernas."};const tp=d&&blockOf(dt).tpl;if(!d||tp===1)return d;const x=BSET[tp][d.id];return x?{...d,title:x.title,...(d.done?{}:{sub:x.sub})}:d};
 /* Fin de semana cargado: compitió y jugó más de 2 partidos (o ≥200') el sábado y el domingo de antes */
 function heavyWeek(date){const m=monday(date),days=[addDays(m,-2),addDays(m,-1)].filter(d=>compOn(d));if(!days.length)return false;
   const ws=days.flatMap(d=>workoutsOn(d).filter(w=>w.padel));return ws.length>2||ws.reduce((a,w)=>a+(+w.minutes||0),0)>=200}
-const playsOn=d=>!!compOn(d)||workoutsOn(d).some(w=>w.padel)||padOn(d).some(p=>!(p.skip&&p.skip[localKey(d)]));
+const playsOn=d=>!hastaOk("padelHasta",d)&&!!compOn(d)||workoutsOn(d).some(w=>w.padel)||padOn(d).some(p=>!(p.skip&&p.skip[localKey(d)]));
 function b2Blocks(day,date,w,opts){
   const heavy=heavyWeek(date), notes=[];
   const satComp=day.id==="A"&&!!compOn(addDays(monday(date),5));
   const sunLite=day.id==="D"&&addDays(date,2).getDay()===0&&!!compOn(addDays(date,2))&&!compOn(addDays(date,1));
   const isT=sameDay(date,new Date()), compTom=isT&&opts&&opts.compete!=null?!!opts.compete:!!compOn(addDays(date,1));
-  const playing=day.id==="B"&&(playsOn(date)||(isT&&opts&&(opts.matchSoon===true||opts.matchLater===true))), ret=softOn(date)?SOFT:retStage(date), noSprint=!!(opts&&((Array.isArray(opts.inj)&&opts.inj.includes("rsa"))||(ret&&opts.soft!==false&&ret.quita.includes("rsa")))), rsa=day.id==="B"&&!playing&&!heavy&&!compTom&&!noSprint; /* sin sprints si juegas hoy, compites mañana o el isquio los quita: entonces vuelve la rotación */
+  const playing=day.id==="B"&&(playsOn(date)||(isT&&opts&&(opts.matchSoon===true||opts.matchLater===true))), ret=softOn(date)?SOFT:retStage(date), noSprint=hastaOk("arribaHasta",date)||hastaOk("padelHasta",date)||!!(opts&&(opts.arriba||(Array.isArray(opts.inj)&&opts.inj.includes("rsa"))||(ret&&opts.soft!==false&&ret.quita.includes("rsa")))), rsa=day.id==="B"&&!playing&&!heavy&&!compTom&&!noSprint; /* sin sprints si juegas hoy, compites mañana o el isquio los quita: entonces vuelve la rotación */
   const bl=day.blocks.filter(b=>!(b.weeks&&!b.weeks.includes(w))&&(b.when==="satComp"?satComp:b.when==="rsa"?rsa:b.when==="norsa"?!rsa:true))
     .map(b=>{const o=b.wk&&b.wk[w];return o?{...b,...o}:b})
     .map(b=>({...b,ex:b.ex.map(e=>{let x=e.wk&&e.wk[w]?{...e,...e.wk[w]}:e;if(sunLite&&x.lite)x={...x,...x.lite};return x}).filter(e=>!(heavy&&day.id==="A"&&e.plyo))}))
@@ -1028,7 +1030,9 @@ function tidyBlocks(blocks,full){
 }
 const retPie="Para subir: sin dolor durante ni a las 24 h, y el test de carrera suave sin molestia. Si algo pincha, vuelves al escalón anterior.";
 function materialize(day,date=new Date(),opts={}){
-  const bk=blockOf(date), w=blockWeek(date), W=weekInfo(date);
+  const arriba=opts.arriba!=null?!!opts.arriba:hastaOk("arribaHasta",date); /* una sesión empezada se rehace con el modo de entonces */
+  if(arriba&&(day.id==="A"||day.id==="D")){const alt=materialize(day.id==="A"?SESSION_B:SESSION_C,date,{...opts,arriba:true});return {...alt,id:day.id,wd:day.wd,arriba:true,title:day.id+" · Tren superior (indicación del fisio)",sub:"Tren superior y core, sin cargar las piernas.",warn:"Sin empujar ni girar con las piernas. Si notas el isquio, para."}}
+  const bk=blockOf(date), w=blockWeek(date), W0=weekInfo(date), W=W0.rir<0&&retStage(date)?{...W0,rir:0}:W0; /* volviendo de lesión, sin semana al límite */
   let base=day;
   if(day.id==="D"&&opts.compete)base=ACTIVATION;
   if(bk.tpl>1&&BSET[bk.tpl][base.id])base={...BSET[bk.tpl][base.id],wd:base.wd};
@@ -1055,6 +1059,7 @@ function materialize(day,date=new Date(),opts={}){
   let soft=false;
   const rs=softOn(date)?SOFT:retStage(date);
   if(rs&&opts.soft!==false&&(GYM_IDS.includes(day.id)||day.id==="L"||day.id==="D-act")){const n=blocks.reduce((a,b)=>a+b.ex.length,0);blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!rs.quita.includes(e.id))})).filter(b=>b.ex.length);soft=blocks.reduce((a,b)=>a+b.ex.length,0)<n}
+  if(arriba&&(GYM_IDS.includes(base.id)||["L","H","D-act"].includes(base.id)))blocks=blocks.map(b=>({...b,ex:b.ex.filter(e=>!PIERNA.has(e.id))})).filter(b=>b.ex.length);
   blocks=tidyBlocks(blocks,full);
   if(opts.short){
     blocks=blocks.filter((b,i)=>i===0||b.id.endsWith("1")||b.id.endsWith("2")).map(b=>({...b,ex:b.ex.map(e=>({...e,sets:Math.min(e.sets,2),presc:e.presc.replace(/^\d+ ×/,Math.min(e.sets,2)+" ×")}))}));
@@ -1067,7 +1072,7 @@ function materialize(day,date=new Date(),opts={}){
   const sub=nn.length?nn.join(" ")+" "+base.sub:base.sub;
   const sinSaltos=soft||(Array.isArray(opts.inj)&&opts.inj.length>0); /* el título no promete lo que no sale */
   const title=sinSaltos?String(base.title).replace("contraste pesado, frenadas y rodilla","fuerza y rodilla"):base.title;
-  return {...base,title,sub,blocks,week:w,weekText:W.t,short:!!opts.short,mid,block:bk.n,adj:adjN?adj:0,soft};
+  return {...base,title,sub,blocks,arriba,week:w,weekText:W.t,short:!!opts.short,mid,block:bk.n,adj:adjN?adj:0,soft};
 }
 function softCard(){
   const now=new Date(),base=todayBase(),rs=softOn(now)?SOFT:retStage(now);if(!rs||!GYM_IDS.includes(base.id))return "";
@@ -1961,8 +1966,8 @@ const INJ_AVOID={
 const injQuitada=(off,d)=>!!off&&(off.length>10?new Date(off)>=d:off>=localKey(d));
 function injZones(now=new Date()){
   const last={}, days={}, max={};
-  [...S.sessions.filter(s=>s.status!=="en curso").map(s=>({start:s.start,p:s.pain||{}})),...S.health.workouts.filter(w=>w.padel&&w.pain).map(w=>({start:w.start,p:w.pain})),...(Array.isArray(S.painLog)?S.painLog:[]).filter(x=>x&&x.z).map(x=>({start:x.t,p:{[x.z]:+x.v}}))]
-    .filter(x=>{const d=new Date(x.start);return d<=now&&now-d<10*864e5}).sort((a,b)=>new Date(a.start)-new Date(b.start))
+  [...S.sessions.filter(s=>s.status!=="en curso").map(s=>({start:s.start,p:s.pain||{}})),...S.health.workouts.filter(w=>w.padel&&w.pain).map(w=>({start:w.start,p:w.pain})),...(Array.isArray(S.painLog)?S.painLog:[]).filter(x=>x&&x.z).map(x=>({start:x.t,p:{[x.z]:+x.v},leve:!!x.m&&+x.v<3}))]
+    .filter(x=>{const d=new Date(x.start);return d<=now&&now-d<10*864e5&&!x.leve}).sort((a,b)=>new Date(a.start)-new Date(b.start))
     .forEach(x=>Object.entries(x.p).forEach(([z,v])=>{if(!INJ_AVOID[z])return;max[z]=Math.max(max[z]||0,+v||0);last[z]={z,v,d:new Date(x.start)};if(v>=3)(days[z]=days[z]||new Set()).add(localKey(new Date(x.start)))}));
   return Object.values(last).map(o=>({...o,serio:o.v>=7||(days[o.z]||new Set()).size>=2})).filter(o=>(o.v>=4||(o.v>=3&&max[o.z]>=4))&&!injQuitada((S.injOff||{})[o.z],o.d));
 }
@@ -2425,6 +2430,8 @@ function renderHoy(){
    ${pendingGymCard()}
    ${postCard()}
    ${injCard()}
+   ${fisioCard()}
+   ${amanecerCard()}
    ${softCard()}
    ${painFuCard()}
    <section class="quick" aria-label="Accesos rápidos">
@@ -2665,6 +2672,7 @@ function progResumen(){
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghostbtn small" data-act="wsum">📊 Resumen de la semana</button><button class="ghostbtn small" data-act="bsum">🏁 Resumen del bloque</button></div>
    ${testsCard()}
    ${readyCard()}
+   ${panelCard()}
    ${hiposCard()}
    <section class="card"><div class="eyebrow" style="margin-bottom:6px">Tus sesiones en esta app</div>
      ${done.length?done.slice(0,PROG_ALL?200:8).map(s=>`<div class="row"><div style="min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.title)}</div>${sesSets(s.id).length?`<button class="ghostbtn small" data-act="ses-edit" data-id="${s.id}" style="margin:6px 0;float:right">✏️ Corregir</button>`:""}<div class="small muted">${new Date(s.start).toLocaleDateString("es-ES",{day:"numeric",month:"short"})}${s.status==="parcial"?` · <span style="color:var(--warn)">Parcial${s.reason?" · "+esc(s.reason):""}</span>`:""}${s.gBefore?` · ${Math.round(s.gBefore)}→${s.gAfter?Math.round(s.gAfter):"—"} mg/dL`:""}${fuelTxt(s.fuel)?" · "+fuelTxt(s.fuel):""}</div>${s.note?`<div class="small" style="color:var(--text);margin-top:2px">📝 ${esc(s.note)}</div>`:""}</div><div class="num" style="text-align:right"><b style="font-size:20px">${s.rpe*s.minutes}</b><div class="small muted">RPE ${s.rpe} · ${s.minutes}'</div><button class="chip" style="background:var(--surface2);color:var(--muted);margin-top:4px" data-act="ses-edit" data-id="${esc(s.id)}">✏️ Corregir</button></div></div>`).join(""):'<p class="small muted" style="margin:0">Aquí aparecerá cada sesión que guardes, con su RPE, su carga y tu glucosa antes y después.</p>'}
@@ -3198,11 +3206,11 @@ function readinessBlock(){
    ${msg?`<div class="small" style="color:var(--text);font-weight:600">${msg}</div>`:""}
    ${legsDay?`<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:10px">${jumpStatusHtml()}<button class="ghostbtn small" data-act="jump-open">📏 ${js.today?"Añadir otro salto":"Medir el salto (30 s, opcional)"}</button></div>`:""}
    ${(r&&r.lvl!=="verde"||jTired||pc)&&!short&&!P.day.part?`<button class="ghostbtn small" data-act="pre-short">Cambiar a la versión corta</button>`:""}
-   ${(P.day.id==="A"||P.day.id==="D")&&!short&&!P.day.part&&!retStage(new Date())&&!injZones().some(o=>["isquio","gemelo","hombro"].includes(o.z))?`<button class="ghostbtn small" data-act="pre-pista">${P.day.pista?"✓ Puente a pista añadido (quitar)":"🎾 Añadir puente a pista (opcional, 10-15')"}</button>${P.day.pista?"":`<div class="small muted">Si hoy puedes pasar luego por la pista: remates y retroceso al globo con el cuerpo fresco. Es opcional.</div>`}`:""}
+   ${(P.day.id==="A"||P.day.id==="D")&&!P.day.arriba&&!short&&!P.day.part&&!retStage(new Date())&&!injZones().some(o=>["isquio","gemelo","hombro"].includes(o.z))?`<button class="ghostbtn small" data-act="pre-pista">${P.day.pista?"✓ Puente a pista añadido (quitar)":"🎾 Añadir puente a pista (opcional, 10-15')"}</button>${P.day.pista?"":`<div class="small muted">Si hoy puedes pasar luego por la pista: remates y retroceso al globo con el cuerpo fresco. Es opcional.</div>`}`:""}
    ${GYM_IDS.includes(P.day.id)&&!P.day.part&&!P.day.extra?`<button class="ghostbtn small" data-act="vers">❓ ¿Qué cambia en la versión corta o intermedia?</button>`:""}
    ${!short&&!P.day.mid&&!P.day.part&&!P.day.extra?(mi=>mi?`<button class="ghostbtn small" data-act="pre-mid">⏱ Voy justo de tiempo: sesión intermedia (≈${mi.m}' en vez de ${mi.n}')</button>`:"")(midInfo()):""}
    ${P.day.mid?`<div class="small" style="color:var(--ok);font-weight:600">✓ Sesión intermedia: mismos pesos, menos series y, a veces, sin algún bloque accesorio</div>`:""}
-   ${needFin(P.day)?(P.day.fin?`<div class="small" style="color:var(--ok);font-weight:600">✓ Añadidos 6' de bici al final</div><button class="ghostbtn small" data-act="pre-fin">Quitar la bici</button>`:`<button class="ghostbtn small" data-act="pre-fin">🚴 Marcaste «cansancio al final» a menudo: añadir 6' de bici (opcional)</button>`):""}
+   ${needFin(P.day)&&!P.day.arriba?(P.day.fin?`<div class="small" style="color:var(--ok);font-weight:600">✓ Añadidos 6' de bici al final</div><button class="ghostbtn small" data-act="pre-fin">Quitar la bici</button>`:`<button class="ghostbtn small" data-act="pre-fin">🚴 Marcaste «cansancio al final» a menudo: añadir 6' de bici (opcional)</button>`):""}
    ${P.day.extra||r&&r.lvl==="verde"&&!jTired&&!pc&&!short&&!P.day.mid&&extraFor(P.day)&&P.day.week!==4?(P.day.extra?`<div class="small" style="color:var(--ok);font-weight:600">✓ Añadido: ${esc(EXTRA[P.day.id].title)} (≈10' al final)</div><button class="ghostbtn small" data-act="pre-extra">Quitar el bloque extra</button>`:`<button class="ghostbtn small" style="border:1px solid var(--ball);color:var(--ball)" data-act="pre-extra">➕ Vas sobrado: añadir ${esc(extraFor(P.day).title.toLowerCase())} (≈10')</button>`):""}</div>`;
 }
 function drawPre(){
@@ -3237,7 +3245,7 @@ function go(){
   P.sid="s"+P.start;
   const rr=readiness(P.rd||{});
   S.sessions.push({id:P.sid,dayId:P.day.id,part:P.day.part||null,title:P.day.title,start:new Date(P.start).toISOString(),minutes:0,rpe:0,status:"en curso",short:!!P.day.short,mid:!!P.day.mid,fin:!!P.day.fin,extra:!!P.day.extra,pista:!!P.day.pista,gBefore:gv,gTrend:P.gTrend||null,ready:rr?{...P.rd,sc:Math.round(rr.sc*10)/10,lvl:rr.lvl}:null,
-    mo:(()=>{const o=dayOpts();return {matchSoon:o.matchSoon,matchLater:o.matchLater,compete:effCompete(),inj:effInj()?injAvoid():null,soft:o.soft,adj:P.day.adj||0}})(),bl:P.day.blocks.map(b=>b.id)}); /* para retomarla igual */
+    mo:(()=>{const o=dayOpts();return {matchSoon:o.matchSoon,matchLater:o.matchLater,compete:effCompete(),inj:effInj()?injAvoid():null,soft:o.soft,adj:P.day.adj||0,arriba:!!P.day.arriba}})(),bl:P.day.blocks.map(b=>b.id)}); /* para retomarla igual */
   save(); P.lastTap=performance.now(); drawPlayer(); /* un doble toque en «Empezar» no apunta la primera serie */
   P.timer=setInterval(tick,250);
   audioUnlock(); keepAwake(); sayNext("Empezamos:");
@@ -4771,6 +4779,62 @@ function sesEditSave(){
   });
   if(n)save(); el.remove(); render(); toast(n?"Sesión corregida":"No has cambiado nada");
 }
+/* Indicaciones del fisio (sin pádel / solo tren superior), panel de 7 días y cómo amanece el isquio */
+const PIERNA=new Set(("a-tobillo a-9090 a-monster a-progres a-salto a-cajon sentadilla rdl copenhague bulgara stepdown nordico push-press b-aprox lanz-rot lanz-lat lanz-cabeza lanz-pecho slam landmine-rot farmer abd-cadera mov-ct gemelo-pie soleo-sent hipthrust patinador rsa longitud salto-manc pogos d-saltitos d-globo d-aprox clean clean-act reactiva frenada cod-180 cod-react v-sprint v-cmj v-skip v-9090 lateral-sprint sprint-rampa globo-pies globo-react d-salto caida salto-lat v-lat pista-remate pista-globo h-isquio h-pistol h-globo h-copen iso-pines bici-int rana").split(" "));
+const fisio=()=>S.fisio||{};
+const hastaOk=(k,date=new Date())=>!!fisio()[k]&&localKey(date)<=fisio()[k];
+const fechaTxt=k=>new Date(k+"T12:00").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
+function fisioCard(){
+  const p=hastaOk("padelHasta"),a=hastaOk("arribaHasta");
+  if(!p&&!a&&!injZones().length)return `<button class="ghostbtn small" data-act="fisio-open">🩺 Poner lo que dice mi fisio</button>`;
+  return `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow">Lo que dice tu fisio</div>
+   ${p?`<div class="small" style="color:var(--warn);font-weight:700">🎾 Sin pádel hasta el ${fechaTxt(fisio().padelHasta)} incluido.</div>`:""}
+   ${a?`<div class="small" style="color:var(--text)">💪 Solo tren superior hasta el ${fechaTxt(fisio().arribaHasta)}: las sesiones ya salen adaptadas.</div>`:""}
+   ${!p&&!a?`<div class="small muted">Sin indicaciones puestas.</div>`:""}
+   <button class="ghostbtn small" data-act="fisio-open">🩺 ${p||a?"Cambiar":"Poner indicaciones"}</button></section>`;
+}
+function fisioOpen(){
+  $("#fisio")?.remove();
+  const el=document.createElement("div");el.className="sheet";el.id="fisio";
+  el.innerHTML=`<div class="panel" role="dialog" aria-modal="true" aria-label="Lo que dice mi fisio">
+   <div style="display:flex;justify-content:space-between;align-items:center"><h2 class="title" style="font-size:24px">Lo que dice mi fisio</h2><button class="iconbtn" data-act="fisio-close" aria-label="Cerrar">${ICON.x}</button></div>
+   <div class="field"><label for="fs-p">Sin pádel hasta (incluido)</label><input id="fs-p" type="date" value="${esc(fisio().padelHasta||"")}"></div>
+   <div class="field"><label for="fs-a">Solo tren superior hasta (incluido)</label><input id="fs-a" type="date" value="${esc(fisio().arribaHasta||"")}"></div>
+   <button class="ballbtn" data-act="fisio-save">Guardar</button>
+   <div class="small muted">Deja una fecha vacía para quitarla. Las fases del isquio siguen en «Aparte de tu sesión».</div></div>`;
+  $("#layer").appendChild(el);
+}
+function fisioSave(){S.fisio={padelHasta:$("#fs-p").value,arribaHasta:$("#fs-a").value};save();$("#fisio")?.remove();render();toast("Guardado")}
+
+const isquioDias=(n,now=new Date())=>[...S.sessions.map(s=>[s.start,s.pain]),...S.health.workouts.map(w=>[w.start,w.pain]),...(Array.isArray(S.painLog)?S.painLog:[]).map(x=>[x.t,{[x.z]:+x.v}])]
+  .filter(([t,p])=>p&&p.isquio!=null&&now-new Date(t)>=0&&now-new Date(t)<n*864e5).sort((a,b)=>new Date(a[0])-new Date(b[0])).map(([t,p])=>({t,v:+p.isquio}));
+function amanecerCard(){
+  const now=new Date();
+  if(!hastaOk("arribaHasta")&&!isquioDias(10).some(x=>x.v>=3))return "";
+  if((S.painLog||[]).some(x=>x.z==="isquio"&&x.m&&localKey(new Date(x.t))===localKey(now)))return "";
+  return `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow">¿Cómo amaneció hoy el isquio?</div>
+   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${[[0,"Nada"],[2,"Poco"],[4,"Se nota"],[7,"Duele"]].map(([v,t])=>`<button class="ghostbtn small" data-act="amanecer" data-v="${v}">${t}</button>`).join("")}</div></section>`;
+}
+function amanecerSave(v){S.painLog=Array.isArray(S.painLog)?S.painLog:[];S.painLog.push({z:"isquio",v,t:new Date().toISOString(),m:1});save();render();toast(v>=4?"Anotado. Hoy sin forzar y díselo a tu fisio":"Anotado")}
+
+function panelCard(){
+  const now=Date.now(), en=(t,i)=>{const d=now-new Date(t).getTime();return d>=i*7*864e5&&d<(i+1)*7*864e5};
+  const media=(a)=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const dato=(arr,campo,val)=>[0,1].map(i=>media((arr||[]).filter(x=>x&&x[campo]&&en(x[campo],i)).map(x=>+x[val]).filter(v=>v>0)));
+  const ses=[0,1].map(i=>S.sessions.filter(s=>s.status!=="en curso"&&en(s.start,i)));
+  const H=S.health||{}, hip=[0,1].map(i=>(S.hipos||[]).filter(x=>en(x.t,i)).length), isq=isquioDias(7);
+  const fila=(t,[a,b],dec,uni)=>a==null?"":`<div class="row"><div class="small">${t}</div><div style="text-align:right"><b class="num">${fmtNum(+a.toFixed(dec))}${uni}</b>${b!=null?`<div class="small muted">antes ${fmtNum(+b.toFixed(dec))}${uni}</div>`:""}</div></div>`;
+  return `<section class="card"><div class="eyebrow" style="margin-bottom:6px">Tus últimos 7 días</div>
+   ${fila("Entrenos",[ses[0].length,ses[1].length],0,"")}
+   ${fila("Minutos entrenados",ses.map(a=>a.reduce((x,s)=>x+(+s.minutes||0),0)),0,"′")}
+   ${fila("Sueño por noche",dato(H.sleep,"d","h"),1," h")}
+   ${fila("Pulso en reposo",dato(H.rhr,"d","v"),0,"")}
+   ${fila("Peso medio",dato(S.body,"d","kg"),1," kg")}
+   ${fila("Glucosa media",dato(H.glucose,"t","v"),0," mg/dL")}
+   ${fila("Hipos anotadas",hip,0,"")}
+   ${isq.length?`<div class="row"><div class="small">Isquio (0-10)</div><div class="num small">${isq.slice(-6).map(x=>x.v).join(" → ")}</div></div>`:""}
+   <div class="small muted" style="margin-top:8px">Solo para ver la tendencia. Las decisiones, con tu fisio y tu endocrino.</div></section>`;
+}
 /* ============ NOVEDADES Y AJUSTES ============ */
 /* Con una ventana abierta, la página de debajo queda fija: en el iPhone el dedo movía la pantalla principal en vez de la ventana */
 let lockY=null;const _scrollTo=window.scrollTo.bind(window);
@@ -4783,9 +4847,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20n";
+const APP_VERSION="2026.12.20o";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🩺","Nuevo: «Lo que dice mi fisio» (sin pádel o solo tren superior), «¿Cómo amaneció el isquio?» y resumen de tus últimos 7 días en Progreso.","2026.12.20o"],
  ["🦵","En «Aparte de tu sesión» tienes la vuelta del isquio en 3 fases. Empieza cuando te diga tu fisio.","2026.12.20n"],
  ["🩹","Sesiones revisadas: los bloques que pierden los saltos ya no se llaman «contraste», la protección del isquio sigue con molestia 3 y no subes de escalón sin 7 días sin dolor.","2026.12.20m"],
  ["✏️","Ya puedes corregir una sesión guardada: Progreso → tus sesiones → «Corregir».","2026.12.20l"],
@@ -5078,6 +5143,10 @@ document.addEventListener("click",e=>{
     case "ses-edit":sesEditOpen(t.dataset.id);break;
     case "ses-edit-close":$("#sesedit")?.remove();break;
     case "ses-edit-save":sesEditSave();break;
+    case "fisio-open":fisioOpen();break;
+    case "fisio-close":$("#fisio")?.remove();break;
+    case "fisio-save":fisioSave();break;
+    case "amanecer":amanecerSave(+t.dataset.v);break;
     case "ses-all":PROG_ALL=!PROG_ALL;render();break;
     case "share-summary":shareSummary();break;
     case "summary-close":$("#summary")?.remove();$("#confetti")?.remove();break;
