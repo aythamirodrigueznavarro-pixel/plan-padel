@@ -911,7 +911,7 @@ const MINI={
    px("p-toalla-gordo","Arrastrar la toalla con el dedo gordo","{S} × 12","Talón quieto. Tira de la toalla solo con el dedo gordo.","big toe towel curl",2,["reps"],{reps:12},0),
    px("p-toalla-dedos","Arrastrar la toalla con los otros dedos","{S} × 12","Talón quieto, tira con los otros cuatro dedos.","towel toe curls",2,["reps"],{reps:12},0),
    px("p-tibial","Tibial posterior con goma","{S} × 15 por pierna","Con la goma, gira la planta hacia dentro y vuelve despacio. La rodilla no se mueve.","tibialis posterior band inversion",2,["reps"],{reps:15},0)]}]},
- M2:{id:"M2",wd:0,meta:2,corto:"Cadera e isquio",title:"Cadena posterior · cadera e isquio",sub:"Isquio, glúteo y control de rodilla. Mejor dos días separados, nunca la víspera de un partido fuerte.",kinds:["casa"],gym:22,padel:0,rpe:[4,6],warn:"Sin dolor. Si el isquio tira, para ese ejercicio. La rodilla, siempre un poco flexionada: sin bloquearla hacia atrás.",blocks:[
+ M2:{id:"M2",wd:0,meta:2,corto:"Cadera e isquio",title:"Cadena posterior · cadera e isquio",sub:"Isquio, glúteo y control de rodilla. Mejor dos días separados, nunca la víspera de un partido fuerte.",kinds:["casa"],gym:22,padel:0,rpe:[4,6],warn:"Con una lesión reciente de isquio, usa antes las fases de vuelta. Sin dolor. Si el isquio tira, para ese ejercicio. La rodilla, siempre un poco flexionada: sin bloquearla hacia atrás.",blocks:[
   {id:"m2a",mat:"Sin material.",title:"Preparar",note:"1 vuelta · 1 min",ex:[
    px("p-bisagra","Bisagra de cadera","10 repeticiones","Cadera atrás, espalda recta y brazos al frente.","hip hinge drill",1,["reps"],{reps:10},0)]},
   {id:"m2b",mat:"Fitball (o TRX) y dos toallas o discos deslizantes.",title:"Isquio",note:"Superserie · 3 rondas",ex:[
@@ -924,6 +924,29 @@ const MINI={
    px("p-clamshell","Almeja con goma (clamshell)","{S} × 15 por lado","Tumbado de lado, pies juntos: abre la rodilla sin girar la cadera.","clamshell band",2,["reps"],{reps:15},0),
    px("p-abd-lado","Abducción tumbado de lado","{S} × 12 por lado","Pierna estirada arriba y algo atrás, punta al frente.","side lying hip abduction band",2,["reps"],{reps:12},0),
    px("p-patada","Extensión de cadera a cuatro apoyos","{S} × 12 por lado","Lleva el talón atrás y arriba sin arquear la lumbar.","quadruped hip extension",2,["reps"],{reps:12},20)]}]}};
+/* Vuelta del isquio por fases (propuesta del agente de recuperación, 22-12): la marca el fisio. Sin diagnósticos en el código. */
+const RHB="Empieza solo cuando tu fisio te diga. Dolor como mucho 3/10 y sin empeorar al día siguiente. Pinchazo, cojera, hematoma u hormigueo: para y vuelve al fisio.";
+const rhb=(id,n,t,meta,gym,sub,blocks)=>({id,wd:0,meta,corto:"Isquio · fase "+n,title:"Vuelta del isquio · fase "+n+": "+t,sub,kinds:["casa","suave"],gym,padel:0,rpe:[2,4],warn:RHB,blocks});
+Object.assign(MINI,{
+ R1:rhb("R1",1,"activar",5,18,"Aguantes suaves y bici. Pasas de fase cuando andas normal, el aguante fuerte no duele y haces un puente a una pierna.",[
+  {id:"r1a",mat:"Bici estática.",title:"Entrar en calor",note:"1 vuelta",ex:[px("r-bici","Bici suave","10 min muy suave","Sin apretar y sin que tire.","stationary bike easy",1,["seg"],{seg:600},0)]},
+  {id:"r1b",mat:"Esterilla.",title:"Activar sin mover",note:"Superserie · 3 rondas",ex:[
+   px("r-talon","Talón contra el suelo (aguante)","{S} × 30\"","Boca arriba, rodilla flexionada: clava el talón a media fuerza y aguanta sin mover.","isometric hamstring heel dig",5,["seg"],{seg:30},30),
+   px("r-puente2","Puente a dos piernas","{S} × 10","Sube la cadera despacio y baja. Sin que tire.","glute bridge",3,["reps"],{reps:10},45)]}]),
+ R2:rhb("R2",2,"fuerza",2,20,"2 días por semana. Pasas cuando doblas la rodilla boca abajo sin dolor y trotas moderado sin dolor.",[
+  {id:"r2a",mat:"Banco (o sofá), banco de extensión a 45° y dos toallas o discos.",title:"Fuerza de isquio y cadera",note:"3 rondas",ex:[
+   px("r-puente1","Puente a una pierna","{S} × 8 por pierna","Cadera nivelada, sube y baja despacio.","single leg glute bridge",3,["reps"],{reps:8},60),
+   px("r-ext45","Extensión de cadera a 45°","{S} × 8","Espalda recta, baja hasta donde no tire.","45 degree hip extension",3,["reps"],{reps:8},60),
+   px("r-desliz2","Deslizar talones bajando (dos piernas)","{S} × 6","Sube la cadera y aleja los talones despacio, en 3\". Vuelve con la cadera apoyada.","slider eccentric hamstring two legs",3,["reps"],{reps:6},60)]}]),
+ R3:rhb("R3",3,"excéntricos",2,30,"2 días por semana, solo con la fase 2 sin dolor. Pasas a saltos y carrera rápida cuando esa pierna tiene casi la fuerza de la otra, y lo confirma tu fisio.",[
+  {id:"r3a",mat:"Goma o apoyo para sujetar el pecho, toallas o discos y una mancuerna ligera.",title:"Excéntricos",note:"3 rondas",ex:[
+   px("r-nordico","Curl nórdico asistido","{S} × 4","Baja despacio con ayuda de una goma o las manos. Solo hasta donde controles.","assisted nordic hamstring curl",3,["reps"],{reps:4},90),
+   px("r-desliz1","Deslizar talón bajando (una pierna)","{S} × 4 por pierna","Aleja el talón despacio y vuelve con las dos piernas.","single leg slider eccentric hamstring",3,["reps"],{reps:4},60),
+   px("r-rumano","Peso muerto rumano ligero","{S} × 8","Cadera atrás, espalda recta, baja en 3\" y sin llegar a tirar fuerte.","romanian deadlift light",3,["kg","reps"],{kg:20,reps:8},90)]},
+  {id:"r3b",mat:"Esterilla y algo liso para deslizar.",title:"Alargar con control",note:"3 rondas",ex:[
+   px("r-extender","Askling: extender","{S} × 12","Boca arriba, sujeta el muslo con la cadera doblada y estira la rodilla despacio, hasta antes del dolor.","Askling L protocol extender",3,["reps"],{reps:12},30),
+   px("r-diver","Askling: el clavadista (diver)","{S} × 6","De pie sobre la pierna mala, rodilla algo flexionada: inclina el tronco adelante y la otra pierna atrás, muy despacio.","Askling L protocol diver",3,["reps"],{reps:6},60),
+   px("r-glider","Askling: deslizar atrás (glider)","{S} × 4","Sujeto con una mano, peso en la pierna mala y desliza la otra hacia atrás. Vuelve ayudándote con los brazos.","Askling L protocol glider",3,["reps"],{reps:4},60)]}])});
 /* Tarjeta de Hoy: las sesiones aparte (mini y gimnasio extra), con el ojo para verlas antes de ir */
 const extraById=id=>id==="L"?FREE:id==="H"?HOME:MINI[id];
 function miniCard(){
@@ -4760,9 +4783,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20m";
+const APP_VERSION="2026.12.20n";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🦵","En «Aparte de tu sesión» tienes la vuelta del isquio en 3 fases. Empieza cuando te diga tu fisio.","2026.12.20n"],
  ["🩹","Sesiones revisadas: los bloques que pierden los saltos ya no se llaman «contraste», la protección del isquio sigue con molestia 3 y no subes de escalón sin 7 días sin dolor.","2026.12.20m"],
  ["✏️","Ya puedes corregir una sesión guardada: Progreso → tus sesiones → «Corregir».","2026.12.20l"],
  ["🎵","La app ya no corta tu música: por defecto no habla ni toma el audio. Se cambia en Ajustes, «Dejar sonar mi música».","2026.12.20k"],
