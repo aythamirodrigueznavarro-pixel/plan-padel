@@ -3522,12 +3522,19 @@ function gelNow(){const s=P&&S.sessions.find(x=>x.id===P.sid);if(!s)return;const
   (s.gels=s.gels||[]).push({t:new Date().toISOString(),ex:st.e?st.e.id:null,blk:st.b?st.b.title:null});save();
   document.querySelectorAll("[data-act=gel-now]").forEach(b=>{if(b.dataset.tool){const sp=b.querySelector("span");if(sp)sp.textContent=`Gel (${s.gels.length})`}else b.textContent=`🍬 Tomé gel (${s.gels.length})`});
   toast(`Gel apuntado a las ${new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}. Vuelve a mirar el sensor en unos 15 minutos.`)}
-/* En la última vuelta de un bloque te digo qué viene, para que lo vayas montando durante el descanso */
+/* En la última vuelta de un bloque (y al empezar el nuevo) te enseño todos sus ejercicios y el material, para prepararlo en el descanso */
+function blockList(b,cabecera){
+  const ex=P.steps.filter((x,i)=>i>=P.i&&x.b===b).map(x=>x.e).filter((e,i,a)=>a.findIndex(o=>o.id===e.id)===i);
+  return `<div class="small" style="width:100%;max-width:360px;padding:10px 14px;border-radius:12px;background:var(--surface);color:var(--text);text-align:left">${cabecera}
+   ${ex.map((e,k)=>`<div style="margin-top:6px"><b>${k+1}. ${esc(e.name)}</b>${e.presc?`<div class="muted">${esc(e.presc)}</div>`:""}</div>`).join("")}
+   ${b.mat?`<div style="margin-top:8px">🧰 Prepara: ${esc(b.mat)}</div>`:""}</div>`;
+}
 function nextBlockHint(){
-  const nx=P.steps[P.i], prev=P.steps[P.i-1];if(!prev||nx.b!==prev.b)return "";
+  const nx=P.steps[P.i], prev=P.steps[P.i-1];if(!prev)return "";
+  if(nx.b!==prev.b)return blockList(nx.b,`📋 Este bloque: <b>${esc(nx.b.title)}</b>`);
   const rest=P.steps.slice(P.i), left=rest.filter(x=>x.b===nx.b).length, nb=rest.find(x=>x.b!==nx.b)?.b;
-  if(!nb||!nb.mat||left>nx.b.ex.length)return "";
-  return `<div class="small" style="max-width:360px;text-align:center;padding:10px 14px;border-radius:12px;background:var(--surface);color:var(--text)">⏭️ Después viene <b>${esc(nb.title)}</b>. Si puedes, ve montándolo: ${esc(nb.mat)}</div>`;
+  if(!nb||left>nx.b.ex.length)return "";
+  return blockList(nb,`⏭️ Después viene <b>${esc(nb.title)}</b>`);
 }
 /* Salir un momento del cronómetro de descanso para ver el vídeo o la ficha de lo que toca; vuelve solo cuando queda poco */
 const PEEK_BACK=10;
@@ -3546,7 +3553,6 @@ function showRest(sec){
   el.innerHTML=`<span class="eyebrow" style="color:var(--court)">Descanso</span>
    <div class="ring"><svg viewBox="0 0 240 240"><circle cx="120" cy="120" r="110" fill="none" stroke="#1a243a" stroke-width="14"/><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fb0ff"/><stop offset="1" stop-color="#4c7dff"/></linearGradient></defs><circle id="rest-ring" cx="120" cy="120" r="110" fill="none" stroke="url(#rg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="691" stroke-dashoffset="0"/></svg><output id="rest-out">${mmss(sec)}</output></div>
    <div class="nextup"><div class="eyebrow">${nx.b!==P.steps[P.i-1]?.b?`Bloque nuevo · ${esc(nx.b.title)}`:"Ahora toca"}</div><div style="font:800 28px/1.05 var(--display);margin:4px 0 2px">${esc(nx.e.name)}</div><div class="small muted">Serie ${nx.set+1} de ${nx.e.sets}${nx.e.presc?` · ${esc(nx.e.presc)}`:""}</div>${nx.e.metrics.includes("kg")&&P.vals.kg>0?`<div style="margin-top:6px;font:italic 800 30px/1 var(--display);color:var(--ball)">${fmtNum(P.vals.kg)} kg${nx.e.barbell?` <span class="small muted" style="font:500 12px var(--body)">${platesTxt(P.vals.kg)}</span>`:""}</div>`:""}</div>
-   ${nx.b!==P.steps[P.i-1]?.b&&nx.b.mat?`<div class="small" style="max-width:360px;text-align:center;padding:10px 14px;border-radius:12px;background:var(--surface);color:var(--text)">🧰 Prepara: ${esc(nx.b.mat)}</div>`:""}
    ${nextBlockHint()}
    ${(d=>{const x=d||P.steps[P.i-1]?.e;return x?`<div style="width:100%;max-width:360px">${exnBtn(x,d?"¿Cómo te fue? Comentar":"Comentar")}</div>`:""})(exnDone())}
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;max-width:360px"><button class="ghostbtn small" data-act="rest-video">▶️ Ver vídeo</button><button class="ghostbtn small" data-act="rest-peek">👀 Ver ejercicio</button></div>
@@ -4873,7 +4879,7 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20q";
+const APP_VERSION="2026.12.20r";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
  ["🩺","Nuevo: «Lo que dice mi fisio» (sin pádel o solo tren superior), «¿Cómo amaneció el isquio?» y resumen de tus últimos 7 días en Progreso.","2026.12.20o"],
