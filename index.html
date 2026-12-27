@@ -696,7 +696,7 @@ const B2A={id:"A",wd:1,b2:1,title:"A · Piernas: contraste pesado, frenadas y ro
    4:{id:"cod-react",name:"Salidas reactivas a 4 direcciones",presc:"2 × 4 · 2-4 m, frenar y volver al centro",cue:"En posición atlética, sal hacia donde marque el modo reacción. Frena con la cadera baja y vuelve al centro. Solo si la rodilla cumple los criterios; si no, la media vuelta de la semana 2.",video:"reactive agility drill",sets:2,defaults:{reps:4},fx:1}}})]},
  {id:"a2",mat:"Jaula con la barra y los seguros a tu altura, polea para el Pallof y 3 m libres para el salto.",title:"Contraste pesado",note:"3 rondas",tip:"Sentadilla, Pallof en la pausa y 3 saltos: 2-3' entre la sentadilla y el salto. Si el salto sale peor que el anterior, esa serie se acaba.",ex:[
   {...exOf(SESSION_A,"sentadilla"),presc:"{S} × 3 · RIR {R}",sets:3,defaults:{kg:45,reps:3,RIR:2},rest:30,cue:"Barra libre en la jaula con los seguros un poco por debajo de tu sentadilla. Baja controlado y sube lo más rápido que puedas. Apunta solo los discos."},
-  ex("pallof-iso","Pallof isométrico","{S} × 20\" por lado","Brazos estirados al frente y aguanta: la polea no te gira. Es la pausa activa antes del salto.","pallof press hold",3,["kg","seg"],{kg:5,seg:20},40),
+  ex("pallof-iso","Pallof isométrico","{S} × 20\" por lado","EN ESTÁTICO: estira los brazos al frente y quédate quieto todo el tiempo, sin meterlos y sacarlos. La polea no te gira. (El vídeo enseña la versión con repeticiones.) Es la pausa activa antes del salto.","pallof press hold",3,["kg","seg"],{kg:5,seg:20},40),
   ex("longitud","Salto horizontal","{S} × 3 · pies juntos, clavando la caída","Lo más lejos que puedas y aguanta 2\" en la caída, rodillas hacia fuera. 10\" entre saltos.","standing broad jump landing",3,["reps"],{reps:3},120,false,{plyo:1,ct:3})],
   wk:{3:{title:"Contraste francés",mat:"Jaula, cajón, 2 mancuernas de 10 kg y 3 m libres.",tip:"Sentadilla y, con 20\" entre cada uno: cajón, salto con mancuernas y pogos. 3-4' antes de la siguiente ronda.",ex:[
    {...exOf(SESSION_A,"sentadilla"),presc:"{S} × 2 · RIR {R}",sets:3,defaults:{kg:45,reps:2,RIR:2},rest:20,cue:"Baja controlado y sube lo más rápido que puedas. Apunta solo los discos."},
@@ -732,7 +732,7 @@ const B2B={id:"B",wd:2,b2:1,title:"B · Empuje, lanzamientos y core",sub:"Empuje
   ex("lanz-pecho","Lanzamiento de pecho con balón","{S} × 5 · explosivo","De pie frente a la pared, balón al pecho: lánzalo lo más fuerte que puedas y recógelo al rebote. Sin pared libre: flexiones pliométricas ×5.","medicine ball chest pass wall",3,["kg","reps"],{kg:4,reps:5},90)]},
  {id:"b3",when:"norsa",mat:"Landmine y polea a la altura del pecho.",title:"Rotación y antirrotación",note:"3 rondas",ex:[
   {...exOf(SESSION_B,"landmine-press"),presc:"{S} × 5 por brazo · rápido",metrics:["kg","reps"],defaults:{kg:10,reps:5},rest:30},
-  ex("pallof-iso","Pallof isométrico","{S} × 25\" por lado","Brazos estirados al frente y aguanta: la polea no te gira.","pallof press hold",3,["kg","seg"],{kg:5,seg:25},60)]},
+  ex("pallof-iso","Pallof isométrico","{S} × 25\" por lado","EN ESTÁTICO: estira los brazos al frente y quédate quieto todo el tiempo, sin meterlos y sacarlos. La polea no te gira. (El vídeo enseña la versión con repeticiones.)","pallof press hold",3,["kg","seg"],{kg:5,seg:25},60)]},
  {id:"b4",when:"rsa",ct:20,mat:"La pala y 6 m libres (mejor en una pista o una sala).",title:"Sprints repetidos de pádel",note:"3 rondas",tip:"Antes, 2 × 10 pogos. 15-20\" quieto entre esfuerzos y 3' entre series, como un cambio de lado. Con la rodilla en 3-4: en bici, 8 sprints de 6\" con 20\" de pausa.",ex:[
   ex("rsa","Sprints de pádel con golpe de sombra","{S} series × 6 esfuerzos de 6-8\"","Con la pala, en 4-6 m: lateral, frena y vuelve; red, atrás y red, con golpe de sombra. 6-8\" a tope y 15-20\" quieto.","padel footwork drills",3,["reps"],{reps:6},180,false,{plyo:1,wk:{
    1:{presc:"2 series × 6 esfuerzos de 6-8\"",sets:2,fx:1},
@@ -821,7 +821,7 @@ const B3B={id:"B",wd:2,b2:1,title:"B · Empuje rápido y golpe por encima de la 
   {...exOf(SESSION_B,"press-db"),presc:"{S} × 4 · RIR {R}",sets:2,defaults:{kg:24,reps:4,RIR:2},rest:30},
   {...exOf(SESSION_B,"lanz-rot"),presc:"{S} × 4 por lado · lo más rápido posible",sets:2,defaults:{kg:3,reps:4},fixKg:1,rest:90,cue:"Balón de 2-3 kg y máxima velocidad. El giro sale de la cadera, como una derecha."}]},
  {id:"b3",when:"norsa",mat:"Polea a la altura del pecho.",title:"Antirrotación",note:"2 rondas",ex:[
-  ex("pallof-iso","Pallof isométrico","{S} × 25\" por lado","Brazos estirados al frente y aguanta: la polea no te gira.","pallof press hold",2,["kg","seg"],{kg:5,seg:25},45)]},
+  ex("pallof-iso","Pallof isométrico","{S} × 25\" por lado","EN ESTÁTICO: estira los brazos al frente y quédate quieto todo el tiempo, sin meterlos y sacarlos. La polea no te gira. (El vídeo enseña la versión con repeticiones.)","pallof press hold",2,["kg","seg"],{kg:5,seg:25},45)]},
  {id:"b4",when:"rsa",ct:20,mat:"La pala y 6 m libres (mejor en una pista o una sala).",title:"Sprints de pádel con globo",note:"3 rondas",tip:"Antes, 2 × 10 pogos. 15-20\" quieto entre esfuerzos y 3' entre series, como un cambio de lado. Con la rodilla en 3-4: en bici, 8 sprints de 6\" con 20\" de pausa.",ex:[
   ex("rsa","Sprints de pádel con golpe de sombra","{S} series × 6 esfuerzos de 6-8\"","Con la pala: red, atrás al globo, bandeja de sombra y vuelta a la red; luego lateral con frenada. 6-8\" a tope y 15-20\" quieto.","padel footwork drills",3,["reps"],{reps:6},180,false,{plyo:1,wk:{3:{presc:"2 series × 6 esfuerzos de 6-8\"",sets:2,fx:1},4:{presc:"1 serie × 5 esfuerzos de 6-8\"",sets:1,defaults:{reps:5},fx:1}}})]}]};
 
@@ -4881,9 +4881,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20s";
+const APP_VERSION="2026.12.20t";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🧍","Pallof isométrico explicado mejor: es en estático, sin mover los brazos.","2026.12.20t"],
  ["🎬","Arreglado: los vídeos de las mini sesiones (pie y tobillo, cadera e isquio, fases del isquio) ya se abren.","2026.12.20s"],
  ["🩺","Nuevo: «Lo que dice mi fisio» (sin pádel o solo tren superior), «¿Cómo amaneció el isquio?» y resumen de tus últimos 7 días en Progreso.","2026.12.20o"],
  ["🦵","En «Aparte de tu sesión» tienes la vuelta del isquio en 3 fases. Empieza cuando te diga tu fisio.","2026.12.20n"],
