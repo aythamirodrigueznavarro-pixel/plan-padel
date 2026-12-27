@@ -1217,7 +1217,9 @@ VIDEOS["rm-pecho"]=VIDEOS["lanz-pecho"];VIDEOS["rm-press"]=VIDEOS["press-db"];VI
 const ytId=u=>{const m=String(u||"").match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);return m?m[1]:(/^[\w-]{11}$/.test(u)?u:null)};
 function allEx(){const out=[],add=e=>{out.push(e);if(e.wk)Object.values(e.wk).forEach(o=>{if(o.id)out.push({...e,...o})})};
   const b2=Object.values(B2), b3=Object.values(B3), b1=[...DAYS,ACTIVATION], tp=blockOf().tpl;
-  [...(tp===3?[...b3,...b2,...b1]:tp===2?[...b2,...b3,...b1]:[...b1,...b2,...b3]),{blocks:[...Object.values(EXTRA),REMATE]},{blocks:[{ex:Object.values(CALF)}]},{blocks:[PISTA_BLOCK]}].forEach(d=>d.blocks.forEach(b=>{b.ex.forEach(add);if(b.wk)Object.values(b.wk).forEach(o=>(o.ex||[]).forEach(add))}));return out}
+  [...(tp===3?[...b3,...b2,...b1]:tp===2?[...b2,...b3,...b1]:[...b1,...b2,...b3]),{blocks:[...Object.values(EXTRA),REMATE]},{blocks:[{ex:Object.values(CALF)}]},{blocks:[PISTA_BLOCK]}].forEach(d=>d.blocks.forEach(b=>{b.ex.forEach(add);if(b.wk)Object.values(b.wk).forEach(o=>(o.ex||[]).forEach(add))}));
+  /* mini sesiones, gimnasio extra y casa: sin esto no abría el vídeo ni salía el nombre */
+  const ya=new Set(out.map(e=>e.id));[...Object.values(MINI),FREE,HOME].forEach(d=>d.blocks.forEach(b=>b.ex.forEach(e=>{if(!ya.has(e.id)){ya.add(e.id);add(e)}})));return out}
 const exById=id=>allEx().find(e=>e.id===id)||null;
 function openVideo(id){
   const e=exById(id); if(!e)return;
@@ -4879,9 +4881,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20r";
+const APP_VERSION="2026.12.20s";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🎬","Arreglado: los vídeos de las mini sesiones (pie y tobillo, cadera e isquio, fases del isquio) ya se abren.","2026.12.20s"],
  ["🩺","Nuevo: «Lo que dice mi fisio» (sin pádel o solo tren superior), «¿Cómo amaneció el isquio?» y resumen de tus últimos 7 días en Progreso.","2026.12.20o"],
  ["🦵","En «Aparte de tu sesión» tienes la vuelta del isquio en 3 fases. Empieza cuando te diga tu fisio.","2026.12.20n"],
  ["🩹","Sesiones revisadas: los bloques que pierden los saltos ya no se llaman «contraste», la protección del isquio sigue con molestia 3 y no subes de escalón sin 7 días sin dolor.","2026.12.20m"],
