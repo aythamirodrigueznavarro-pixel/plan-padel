@@ -1026,7 +1026,11 @@ const RET=[
 /* Se sube de escalón solo con 7 días sin dolor de isquio (3 o más): si lo hubo, te quedas en el anterior */
 const isqReciente=date=>[...S.sessions.map(s=>[s.start,s.pain]),...S.health.workouts.map(w=>[w.start,w.pain]),...(Array.isArray(S.painLog)?S.painLog:[]).filter(x=>x&&x.z).map(x=>[x.t,{[x.z]:+x.v}])]
   .some(([t,p])=>{const d=new Date(t),dif=date-d;return p&&p.isquio>=3&&dif>=0&&dif<7*864e5&&!injQuitada((S.injOff||{}).isquio,d)});
-const retStage=date=>{if(isqLibre(date))return null;const k=localKey(date),i=RET.findIndex(r=>k>=r.desde&&k<=r.hasta);if(i<0)return null;
+/* Sin el alta, saltos, cargadas y salidas no vuelven por calendario: solo al pulsar «Estoy recuperado» */
+const SIN_ALTA={desde:"2026-12-27",quita:[...RET_COM,"a-cajon","a-salto","d-salto","v-cmj","clean","clean-act","d-aprox","d-saltitos","pogos","v-skip","longitud","salto-manc","globo-pies","globo-react","d-globo"],txt:"Sin el alta del fisio: saltos, cargadas y salidas siguen fuera."};
+const retStage=date=>{const r=retCal(date);if(isqLibre(date)||localKey(date)<SIN_ALTA.desde)return r;
+  return {t:r?r.t:"Vuelta del isquio · a la espera del alta",quita:[...new Set([...(r?r.quita:[]),...SIN_ALTA.quita])],txt:(r?r.txt.replace(/Vuelven el curl[^.]*\./,"").trim()+" ":"")+SIN_ALTA.txt}};
+const retCal=date=>{if(isqLibre(date))return null;const k=localKey(date),i=RET.findIndex(r=>k>=r.desde&&k<=r.hasta);if(i<0)return null;
   return i>0&&isqReciente(date)?{...RET[i-1],t:RET[i-1].t.replace(/\(.*\)/,"(te quedas: dolor hace menos de 7 días)")}:RET[i]};
 /* Si al quitar ejercicios un bloque pierde su pareja, que no siga llamándose contraste ni se quede sin descanso */
 function tidyBlocks(blocks,full){
@@ -4881,9 +4885,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20t";
+const APP_VERSION="2026.12.20u";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🦵","Sin el alta del fisio no salen saltos, cargadas ni salidas. Vuelven al pulsar «Estoy recuperado del isquio».","2026.12.20u"],
  ["🧍","Pallof isométrico explicado mejor: es en estático, sin mover los brazos.","2026.12.20t"],
  ["🎬","Arreglado: los vídeos de las mini sesiones (pie y tobillo, cadera e isquio, fases del isquio) ya se abren.","2026.12.20s"],
  ["🩺","Nuevo: «Lo que dice mi fisio» (sin pádel o solo tren superior), «¿Cómo amaneció el isquio?» y resumen de tus últimos 7 días en Progreso.","2026.12.20o"],
