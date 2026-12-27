@@ -914,7 +914,8 @@ const MINI={
    px("p-dorsi-goma","Tobillo con goma: punta hacia ti","{S} × 15 por pierna","Lleva la punta del pie hacia la espinilla contra la goma y vuelve despacio.","banded ankle dorsiflexion",2,["reps"],{reps:15},15)]},
   {id:"m1b",mat:"Una pared y unos metros libres.",title:"Gemelo",note:"Superserie · 2 rondas",ex:[
    px("p-wall-drill","Apoyo en pared alternando pies","{S} × 25\"","Manos en la pared y cuerpo en diagonal. Alterna los talones, firme y sin prisa. Rodillas sin bloquear.","wall drill calf tandem march",2,["seg"],{seg:25},15),
-   px("p-puntillas","Caminar de puntillas","{S} × 30 m (unos 30\")","Talones altos y pasos cortos. Rodillas ligeramente flexionadas.","tiptoe walk calf",2,["seg"],{seg:30},20)]},
+   px("p-puntillas","Caminar de puntillas","{S} × 30 m (unos 30\")","Talones altos y pasos cortos. Rodillas ligeramente flexionadas.","tiptoe walk calf",2,["seg"],{seg:30},20),
+   px("p-equilibrio","Equilibrio a una pierna","{S} × 30\" por pierna","Descalzo, rodilla de apoyo un poco flexionada y mirada al frente. Quieto, sin saltos. Si molesta, para; coméntalo con tu fisio.","single leg balance exercise",1,["seg"],{seg:30},15)]},
   {id:"m1c",mat:"Una toalla y una goma. Descalzo.",title:"Pie",note:"Superserie · 2 rondas",ex:[
    px("p-toalla-gordo","Arrastrar la toalla con el dedo gordo","{S} × 12","Talón quieto. Tira de la toalla solo con el dedo gordo.","big toe towel curl",2,["reps"],{reps:12},0),
    px("p-toalla-dedos","Arrastrar la toalla con los otros dedos","{S} × 12","Talón quieto, tira con los otros cuatro dedos.","towel toe curls",2,["reps"],{reps:12},0),
@@ -2427,6 +2428,7 @@ function renderHoy(){
        <button class="opt" data-act="vers">❓ ¿Qué cambia?</button>
      </div>`:""}
      ${d.warn?`<div class="hwarn">${ICON.drop}<span>${esc(d.warn)}</span></div>`:""}
+     ${d.gym&&!done?hipoAviso():""}
      ${done?`<div class="hdone"><i>✓</i><span>Sesión guardada · RPE ${done.rpe} · carga ${done.rpe*done.minutes} UA</span></div>`:`${md&&matchDone("cal")?`<div class="hdone"><i>✓</i><span>Calentamiento hecho</span></div>`:""}<button class="go" data-act="start"><i>${ICON.play}</i><span>${md?(nextMatchPart()==="post"?"Recuperación (al acabar de jugar)":"Empezar calentamiento"):d.kinds.includes("compite")||d.id==="sab"||d.id==="dom"?"Empezar calentamiento":"Empezar sesión"}</span><em aria-hidden="true">→</em></button>`}
      ${homeBtn(d,done,md,now)}
      ${md||GYM_IDS.includes(d.id)||d.id==="D-act"||d.id==="H"||d.id==="L"?"":ownMobBtn(now)}
@@ -2446,6 +2448,7 @@ function renderHoy(){
    ${postCard()}
    ${injCard()}
    ${fisioCard()}
+   ${vueltaCard()}
    ${amanecerCard()}
    ${softCard()}
    ${painFuCard()}
@@ -2688,6 +2691,7 @@ function progResumen(){
    ${testsCard()}
    ${readyCard()}
    ${panelCard()}
+   ${nocheCard()}
    ${hiposCard()}
    <section class="card"><div class="eyebrow" style="margin-bottom:6px">Tus sesiones en esta app</div>
      ${done.length?done.slice(0,PROG_ALL?200:8).map(s=>`<div class="row"><div style="min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.title)}</div>${sesSets(s.id).length?`<button class="ghostbtn small" data-act="ses-edit" data-id="${s.id}" style="margin:6px 0;float:right">✏️ Corregir</button>`:""}<div class="small muted">${new Date(s.start).toLocaleDateString("es-ES",{day:"numeric",month:"short"})}${s.status==="parcial"?` · <span style="color:var(--warn)">Parcial${s.reason?" · "+esc(s.reason):""}</span>`:""}${s.gBefore?` · ${Math.round(s.gBefore)}→${s.gAfter?Math.round(s.gAfter):"—"} mg/dL`:""}${fuelTxt(s.fuel)?" · "+fuelTxt(s.fuel):""}</div>${s.note?`<div class="small" style="color:var(--text);margin-top:2px">📝 ${esc(s.note)}</div>`:""}</div><div class="num" style="text-align:right"><b style="font-size:20px">${s.rpe*s.minutes}</b><div class="small muted">RPE ${s.rpe} · ${s.minutes}'</div><button class="chip" style="background:var(--surface2);color:var(--muted);margin-top:4px" data-act="ses-edit" data-id="${esc(s.id)}">✏️ Corregir</button></div></div>`).join(""):'<p class="small muted" style="margin:0">Aquí aparecerá cada sesión que guardes, con su RPE, su carga y tu glucosa antes y después.</p>'}
@@ -4873,6 +4877,39 @@ function panelCard(){
    ${isq.length?`<div class="row"><div class="small">Isquio (0-10)</div><div class="num small">${isq.slice(-6).map(x=>x.v).join(" → ")}</div></div>`:""}
    <div class="small muted" style="margin-top:8px">Solo para ver la tendencia. Las decisiones, con tu fisio y tu endocrino.</div></section>`;
 }
+
+/* ---- La noche después: mínima de 23:00 a 7:00 tras cada actividad. Solo enseña, no aconseja dosis ---- */
+function nocheDe(start){
+  const a=new Date(start);a.setHours(23,0,0,0);if(new Date(start).getHours()<7)a.setDate(a.getDate()-1);
+  const ini=+a, fin=ini+8*36e5;if(fin>Date.now())return null;
+  const r=gArr().filter(g=>g.ms>=ini&&g.ms<=fin);if(r.length<4)return null;
+  return {min:Math.round(Math.min(...r.map(g=>g.v))),n:r.length};
+}
+function nocheCard(){
+  const L=activities().filter(x=>x.min>0&&Date.now()-x.start<60*864e5).map(x=>({x,n:nocheDe(x.start)})).filter(o=>o.n);
+  const nom=x=>(ACT_CATS[x.cat]||{}).n||x.label||"Deporte";
+  const tipos={};L.forEach(o=>{const t=tipos[nom(o.x)]||(tipos[nom(o.x)]={n:0,low:0});t.n++;if(o.n.min<70)t.low++});
+  const filas=L.slice(-6).reverse().map(o=>`<div class="row"><div style="min-width:0"><div style="font-weight:600">${esc(nom(o.x))}</div><div class="small muted">${new Date(o.x.start).toLocaleDateString("es-ES",{day:"numeric",month:"short"})}</div></div><div class="num small"${o.n.min<70?' style="color:var(--warn);font-weight:700"':""}>mínima ${o.n.min}</div></div>`).join("");
+  return `<section class="card"><div class="eyebrow" style="margin-bottom:6px">La noche después</div>
+   ${L.length?Object.entries(tipos).map(([k,t])=>`<div class="small">${esc(k)}: ${t.low} de ${t.n} noches bajaron de 70</div>`).join("")+filas:`<div class="small muted">Aún no hay noches con lecturas. Para verlas, el Libre tiene que llegar a la app (o los datos de Salud).</div>`}
+   <div class="small muted" style="margin-top:8px">De 23:00 a 7:00. Solo noches con lecturas guardadas; puede faltar alguna bajada. Coméntalo con tu endocrino.</div></section>`;
+}
+/* ---- Bajada en las últimas 24 h: avisa, no bloquea ---- */
+function hipoAviso(){
+  const L=(S.hipos||[]).filter(h=>{const d=Date.now()-+new Date(h.t);return d>=0&&d<864e5});if(!L.length)return "";
+  const m=L.reduce((a,b)=>b.v<a.v?b:a), h=Math.max(1,Math.round((Date.now()-+new Date(m.t))/36e5));
+  return `<div class="hwarn hipo24">${ICON.drop}<span>Bajada a ${m.v} hace unas ${h} h: hoy mira el Libre antes y durante.${m.v<=54?" Fue muy baja: si necesitaste ayuda, los consensos desaconsejan entrenar en 24 h. Ante la duda, pregunta a tu equipo de diabetes.":""}</span></div>`;
+}
+/* ---- Lista para volver al pádel ---- */
+const VUELTA=[["andar","Camino, subo escaleras y hago la fase 1 sin dolor"],["fases","Fases 2 y 3 sin dolor, tampoco al día siguiente"],["trote","Carrera recta suave sin dolor"],["sprint","Progresivos hasta sprint sin dolor"],["frenar","Frenadas y cambios de dirección sin dolor"],["pelota","Peloteo suave sin dolor"],["confianza","Me noto con confianza: 7 de 10 o más"],["alta","Mi fisio me ha dado el alta"]];
+function vueltaCard(){
+  if(S.isqOk||!(isqActivo()||retStage(new Date())))return "";
+  const v=S.vuelta||{},n=VUELTA.filter(([k])=>v[k]).length;
+  return `<section class="card vuelta" style="display:flex;flex-direction:column;gap:6px"><div class="eyebrow">Para volver al pádel · ${n} de ${VUELTA.length}</div>
+   ${VUELTA.map(([k,t])=>`<button class="ghostbtn small" style="text-align:left" aria-pressed="${!!v[k]}" data-act="vuelta" data-k="${k}">${v[k]?"✅":"⬜️"} ${t}</button>`).join("")}
+   <div class="small muted">Es una guía para hablarlo con tu fisio: quien decide es él.</div></section>`;
+}
+function vueltaTog(k){S.vuelta={...(S.vuelta||{})};if(S.vuelta[k])delete S.vuelta[k];else S.vuelta[k]=localKey(new Date());save();render()}
 /* ============ NOVEDADES Y AJUSTES ============ */
 /* Con una ventana abierta, la página de debajo queda fija: en el iPhone el dedo movía la pantalla principal en vez de la ventana */
 let lockY=null;const _scrollTo=window.scrollTo.bind(window);
@@ -4885,9 +4922,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20u";
+const APP_VERSION="2026.12.20v";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🌙","La noche después (Progreso), aviso si tuviste una bajada en 24 h, lista para volver al pádel y equilibrio a una pierna en Pie y tobillo.","2026.12.20v"],
  ["🦵","Sin el alta del fisio no salen saltos, cargadas ni salidas. Vuelven al pulsar «Estoy recuperado del isquio».","2026.12.20u"],
  ["🧍","Pallof isométrico explicado mejor: es en estático, sin mover los brazos.","2026.12.20t"],
  ["🎬","Arreglado: los vídeos de las mini sesiones (pie y tobillo, cadera e isquio, fases del isquio) ya se abren.","2026.12.20s"],
@@ -5189,6 +5227,7 @@ document.addEventListener("click",e=>{
     case "fisio-save":fisioSave();break;
     case "remate-go":remateGo();break;
     case "isq-ok":isqRecuperado();break;
+    case "vuelta":vueltaTog(t.dataset.k);break;
     case "isq-volver":isqVolver();break;
     case "amanecer":amanecerSave(+t.dataset.v);break;
     case "ses-all":PROG_ALL=!PROG_ALL;render();break;
