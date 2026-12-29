@@ -2414,6 +2414,12 @@ async function shareExport(){
   try{const f=new File([txt],`plan-padel-registros-${dayKey()}.txt`,{type:"text/plain"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Registros de Plan Pádel"});toast("Enviado");return}}catch(e){if(e&&e.name==="AbortError")return}
   exportData(); /* si el iPhone no deja compartir archivos: al portapapeles, como antes */
 }
+/* Todo lo hecho hoy, también la segunda sesión y el pádel */
+function hechoHoyCard(){
+  const now=new Date(), l=[...sessionsOn(now).map(s=>({t:s.start,n:s.title,m:s.minutes,r:s.rpe})),
+    ...realWorkouts().filter(w=>w.padel&&sameDay(new Date(w.start),now)&&new Date(w.start)<=now).map(w=>({t:w.start,n:w.type||"Pádel",m:w.minutes}))].sort((a,b)=>new Date(a.t)-new Date(b.t));
+  return l.length?`<section class="card hechohoy"><div class="eyebrow" style="margin-bottom:6px">Hecho hoy</div>${l.map(x=>`<div class="row"><div style="min-width:0;font-weight:600">✓ ${esc(x.n)}</div><span class="small muted num" style="white-space:nowrap">${x.m?Math.round(x.m)+" min":""}${x.r?" · esfuerzo "+x.r:""}</span></div>`).join("")}</section>`:"";
+}
 function renderHoy(){
   const d=today(), now=new Date(), md=isMatchDay(d), done=sessionsOn(now).find(s=>s.dayId===d.id&&(!md||s.part==="post"));
   const g=latestGlucose(), mins=g?Math.round((Date.now()-new Date(g.t))/60000):null;
@@ -2427,6 +2433,7 @@ function renderHoy(){
    ${snRescueCard()}
    ${resumeCard()}
    ${needGCard()}
+   ${hechoHoyCard()}
    ${preMatchCard()}
    ${plannedLogCard()}
    <section class="card hero${GYM_IDS.includes(d.id[0])?" wmk":""}" style="display:flex;flex-direction:column">
@@ -4936,9 +4943,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20w";
+const APP_VERSION="2026.12.20x";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["✅","En Hoy sale «Hecho hoy»: todas las sesiones del día, también la segunda (por ejemplo, la de isquio) y el pádel.","2026.12.20x"],
  ["🦵","Con el alta, saltos, cargadas y sprints ya no vuelven de golpe: entran en 4 fases de una semana.","2026.12.20w"],
  ["🌙","La noche después (Progreso), aviso si tuviste una bajada en 24 h, lista para volver al pádel y equilibrio a una pierna en Pie y tobillo.","2026.12.20v"],
  ["🦵","Sin el alta del fisio no salen saltos, cargadas ni salidas. Vuelven al pulsar «Estoy recuperado del isquio».","2026.12.20u"],
