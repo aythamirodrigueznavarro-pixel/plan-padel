@@ -2432,6 +2432,7 @@ function renderHoy(){
    <header style="padding-top:8px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div><div class="eyebrow">${now.toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})}</div><h1 class="big">Hoy</h1></div><button class="iconbtn" data-act="settings" aria-label="Ajustes y novedades" style="font-size:20px">⚙︎</button></header>
    ${weekStrip(weekDI(0),0)}
    ${gliveBox()}
+   ${semaforoCard()}
    ${snRescueCard()}
    ${resumeCard()}
    ${needGCard()}
@@ -2711,8 +2712,10 @@ function progResumen(){
      <div class="tile"><span class="muted">Entrenado</span><b class="num">${Math.round(mins/60)}<small>h</small></b></div>
    </section>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghostbtn small" data-act="wsum">📊 Resumen de la semana</button><button class="ghostbtn small" data-act="bsum">🏁 Resumen del bloque</button></div>
+   <button class="ghostbtn small" data-act="mes-img">🗓️ Mi mes en una imagen</button>
    ${testsCard()}
    ${readyCard()}
+   ${patronCard()}
    ${panelCard()}
    ${nocheCard()}
    ${hiposCard()}
@@ -4642,6 +4645,7 @@ async function gliveFetch(){
     if(!j.ok)return {fallo:j.fallo||"sin lectura"};
     const v=Math.round(+j.mgdl), min=Math.round((Date.now()-new Date(j.hora))/60000);
     if(!(v>=20&&v<=600)||!isFinite(min))return {fallo:"lectura no válida"};
+    gliveHist(j.historial);
     if(min>15)return {fallo:`la última lectura es de hace ${min} min`};
     gliveStore(+new Date(j.hora),v);
     return {v,ms:+new Date(j.hora),min:Math.max(0,min),trend:[null,"down2","down","flat","up","up2"][j.tendencia]||null};
@@ -4650,6 +4654,16 @@ async function gliveFetch(){
 }
 /* Cada lectura se apunta como las demás: sirve para el informe y para la casilla si falla la siguiente */
 function gliveStore(ms,v){const k=Math.floor(ms/6e4);if(!S.health.glucose.some(g=>Math.floor(+new Date(g.t)/6e4)===k)){S.health.glucose.push({t:new Date(ms).toISOString(),v});GC=null;save()}}
+/* Historial: el servidor manda también las últimas 12 h del Libre. Se guarda una lectura por cada cuarto de hora
+   (la más baja, para no perder una bajada): en los cuartos de hora sin dato, o si es más baja que lo ya guardado. Así la noche queda completa. */
+function gliveHist(h){
+  if(!Array.isArray(h)||!h.length)return 0;
+  const Q=9e5, now=Date.now(), have=new Map(), nuevo=new Map();
+  S.health.glucose.forEach(g=>{const k=Math.floor(+new Date(g.t)/Q), o=have.get(k);if(o==null||g.v<o)have.set(k,+g.v)});
+  h.forEach(p=>{const ms=+p[0], v=Math.round(+p[1]);if(!(v>=20&&v<=600)||!(ms>now-14*36e5)||ms>now+6e4)return;const k=Math.floor(ms/Q);if(have.has(k)&&v>=have.get(k))return;const o=nuevo.get(k);if(!o||v<o.v)nuevo.set(k,{ms,v})});
+  if(!nuevo.size)return 0;
+  nuevo.forEach(o=>S.health.glucose.push({t:new Date(o.ms).toISOString(),v:o.v}));GC=null;save();return nuevo.size;
+}
 /* Glucosa a la vista en Hoy y durante la sesión: se refresca cada minuto con la app abierta */
 let gliveLast=null, gliveAsked=0, gliveBusy=false, gliveLow=false;
 function gliveInner(){
@@ -4970,6 +4984,145 @@ function vueltaCard(){
    <div class="small muted">Es una guía para hablarlo con tu fisio: quien decide es él.</div></section>`;
 }
 function vueltaTog(k){S.vuelta={...(S.vuelta||{})};if(S.vuelta[k])delete S.vuelta[k];else S.vuelta[k]=localKey(new Date());save();render()}
+/* ============ SEMÁFORO DE HOY, TU PATRÓN Y TU MES ============
+   Semáforo: junta en un vistazo lo que la app ya sabe de hoy (sueño, pulso, isquio, glucosa de la noche, bajadas y carga)
+   y enseña siempre el porqué. Cada dato se compara con lo habitual en ti, no con una norma. Recomienda; nunca bloquea.
+   Sin nota de 0 a 100: sería una precisión que estos datos no tienen. */
+/* Una noche solo cuenta si las lecturas la cubren: medias horas distintas con dato, al menos el 60 % del tramo */
+function nocheCubierta(ini,fin){
+  if(fin-ini<4*36e5)return null;
+  const r=gArr().filter(g=>g.ms>=ini&&g.ms<=fin), sl=new Set(r.map(g=>Math.floor((g.ms-ini)/18e5)));
+  return sl.size>=Math.ceil((fin-ini)/18e5*0.6)?Math.round(Math.min(...r.map(g=>g.v))):null;
+}
+function semaforoHoy(now=new Date()){
+  const sen=[], falta=[], kT=localKey(now), H=S.health||{};
+  const base=(arr,val)=>{const k1=localKey(addDays(now,-28)), b=(arr||[]).filter(x=>x.d>=k1&&x.d<kT).map(val).filter(v=>v>0);return b.length>=7?avg(b):null};
+  const n1=v=>fmtNum(Math.round(v*10)/10);
+  /* Sueño de anoche frente a tu media de cuatro semanas */
+  /* Los datos de Salud llegan una vez al día: si aún no está la noche de hoy, vale la anterior, dicho claro */
+  const kA=localKey(addDays(now,-1)), sl=(H.sleep||[]).find(x=>x.d===kT)||(H.sleep||[]).find(x=>x.d===kA), sb=base(H.sleep,x=>x.h);
+  if(sl&&sb!=null){const corto=sl.h<=sb-1, q=sl.d===kT?"Anoche dormiste":"Anteanoche dormiste";sen.push({k:"sueno",lvl:corto?1:0,ic:"😴",t:corto?`${q} ${n1(sl.h)} h: menos de lo tuyo (${n1(sb)} h)`:`${q} ${n1(sl.h)} h (lo tuyo: ${n1(sb)} h)`});
+    if(sl.d!==kT)falta.push("el sueño de anoche (llega con el atajo de Salud)")}
+  else falta.push(sl?"tu media de sueño (faltan días)":"el sueño de anoche");
+  /* Pulso en reposo: el último de hoy o de ayer. El margen de 5 pulsaciones es una regla orientativa, no un corte médico */
+  const rh=(H.rhr||[]).filter(x=>x.d<=kT&&x.d>=localKey(addDays(now,-2))).slice(-1)[0], rb=base(H.rhr,x=>x.v);
+  if(rh&&rb!=null){const alto=rh.v>=rb+5;sen.push({k:"pulso",lvl:alto?1:0,ic:"❤️",t:alto?`Pulso en reposo ${Math.round(rh.v)}: más alto de lo tuyo (${Math.round(rb)})`:`Pulso en reposo ${Math.round(rh.v)} (lo tuyo: ${Math.round(rb)})`})}
+  else falta.push("el pulso en reposo");
+  /* Varias noches seguidas: pesa más que una noche suelta */
+  const vd=restVerdict(now);if(vd.length)sen.push({k:"racha",lvl:1,ic:"📉",t:vd.join(" y ").replace(/^./,c=>c.toUpperCase())});
+  /* Isquio al despertar (solo mientras está activo) */
+  if(isqActivo()){const am=(S.painLog||[]).filter(x=>x.z==="isquio"&&x.m&&localKey(new Date(x.t))===kT).slice(-1)[0];
+    if(am)sen.push({k:"isquio",lvl:am.v>=4?2:am.v>=2?1:0,ic:"🦵",t:am.v>=4?"El isquio amaneció cargado: hoy sin forzarlo":am.v>=2?"El isquio se nota un poco":"El isquio amaneció bien"});
+    else falta.push("cómo amaneció el isquio (está más abajo)")}
+  /* Glucosa de la noche: solo con lecturas suficientes */
+  const a=new Date(now);a.setHours(7,0,0,0);const mn=nocheCubierta(+a-8*36e5,Math.min(+a,+now));
+  if(mn!=null){sen.push({k:"noche",lvl:mn<=54?2:mn<70?1:0,ic:"🌙",t:mn<70?`Esta noche bajaste a ${mn}: hoy mira el Libre antes y durante`:`Noche sin bajadas (mínima ${mn})`})}
+  else falta.push("la glucosa de la noche");
+  /* Bajada apuntada en las últimas 24 h */
+  const hp=(S.hipos||[]).filter(h=>{const d=+now-+new Date(h.t);return d>=0&&d<864e5});
+  if(hp.length){const m=hp.reduce((x,y)=>y.v<x.v?y:x);sen.push({k:"hipo",lvl:m.v<=54?2:1,ic:"🩸",t:`Bajada a ${m.v} en las últimas 24 h`})}
+  /* Carga de la semana frente a la tuya: no predice lesiones, solo dice que vigiles */
+  const ac=acwr();if(ac&&ac.r>1.3)sen.push({k:"carga",lvl:1,ic:"🏋️",t:"Llevas bastante más carga de lo habitual esta semana"});
+  const medidas=sen.filter(s=>s.k!=="racha"&&s.k!=="carga").length, lvl=sen.reduce((m,s)=>Math.max(m,s.lvl),0);
+  return {lvl:medidas<2&&lvl===0?-1:lvl,sen,falta};
+}
+const SEMAF={"-1":{c:"var(--muted)",t:"Me faltan datos",s:"Con tan poco no opino. Guíate por cómo te notas."},
+  0:{c:"var(--ok)",t:"Vía libre",s:"Lo que tengo medido está en la línea de lo habitual en ti."},
+  1:{c:"var(--warn)",t:"Con cabeza",s:"Puedes entrenar. Si la sesión cuesta, tienes la versión intermedia o la corta."},
+  2:{c:"var(--heart)",t:"Hoy, suave",s:"Mejor un día tranquilo o la versión corta. Tú decides."}};
+function semaforoCard(){
+  const x=semaforoHoy(), z=SEMAF[x.lvl];
+  const dot=l=>`<i style="flex:none;width:9px;height:9px;border-radius:50%;margin-top:6px;background:${SEMAF[l].c}"></i>`;
+  if(x.lvl===-1)return `<section class="card semaf" data-lvl="-1" style="padding:12px 14px"><div class="small"><b>🚦 Semáforo de hoy:</b> <span class="muted">me faltan datos para opinar (${esc(x.falta.join(", "))}). Guíate por cómo te notas.</span></div></section>`;
+  return `<section class="card semaf" data-lvl="${x.lvl}" style="display:flex;flex-direction:column;gap:10px;border-color:color-mix(in srgb,${z.c} 45%,transparent)">
+   <div class="eyebrow">Semáforo de hoy</div>
+   <div style="display:flex;align-items:center;gap:14px">
+     <span aria-hidden="true" style="flex:none;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,${z.c} 70%,#fff),${z.c} 62%);box-shadow:0 0 0 6px color-mix(in srgb,${z.c} 18%,transparent),0 10px 26px -8px ${z.c}"></span>
+     <div style="min-width:0"><div class="title" style="font-size:30px">${z.t}</div><div class="small" style="color:var(--text)">${z.s}</div></div>
+   </div>
+   ${x.sen.length?`<div style="display:flex;flex-direction:column;gap:5px">${x.sen.map(s=>`<div class="small" style="display:flex;gap:8px;align-items:flex-start">${dot(s.lvl)}<span>${s.ic} ${esc(s.t)}</span></div>`).join("")}</div>`:""}
+   ${x.falta.length?`<div class="small muted">Sin dato de: ${esc(x.falta.join(", "))}.</div>`:""}
+   <div class="small muted">Es una ayuda para decidir, comparada con lo habitual en ti. No bloquea nada ni sustituye a tu fisio o a tu equipo de diabetes.</div>
+  </section>`;
+}
+
+/* ---- Tu patrón: coincidencias en tus propios datos, con el número de veces a la vista ----
+   Solo cuatro cruces, elegidos de antemano. Hacen falta 5 casos por lado; con menos, se dice cuántos faltan.
+   Una diferencia pequeña se enseña como «sin diferencia clara». Es asociación, no causa. */
+const PATRON_MIN=5;
+function patronDatos(now=new Date()){
+  const H=S.health||{}, sleepBy=Object.fromEntries((H.sleep||[]).map(x=>[x.d,x.h]));
+  const gym=S.sessions.filter(s=>s.status!=="en curso"&&GYM_IDS.includes(gymIdOf(s))&&s.minutes>0);
+  const padel=realWorkouts().filter(w=>w.padel&&w.minutes>0), padDay=new Set(padel.map(w=>localKey(new Date(w.start))));
+  const out=[];
+  /* 1 · Dormir menos de lo tuyo y el esfuerzo de la sesión */
+  const hs=Object.values(sleepBy).slice().sort((a,b)=>a-b), med=hs.length>=10?hs[Math.floor(hs.length/2)]:null;
+  if(med!=null){const A=[],B=[];gym.forEach(s=>{const h=sleepBy[localKey(new Date(s.start))];if(h==null||!(s.rpe>0))return;(h<med?A:B).push(+s.rpe)});
+    out.push({k:"sueno-rpe",ic:"😴",t:"Dormir menos y el esfuerzo en el gimnasio",a:{n:A.length,v:avg(A),l:`Con menos de ${fmtNum(Math.round(med*10)/10)} h`},b:{n:B.length,v:avg(B),l:"Con esas horas o más"},u:"de esfuerzo",min:0.5,dec:1})}
+  /* 2 · Pádel el día antes y cómo llegan las piernas (encuesta de inicio, 1 a 5) */
+  {const A=[],B=[];gym.forEach(s=>{const l=s.ready&&+s.ready.legs;if(!(l>0))return;(padDay.has(localKey(addDays(new Date(s.start),-1)))?A:B).push(l)});
+    out.push({k:"padel-piernas",ic:"🎾",t:"Pádel el día antes y tus piernas",a:{n:A.length,v:avg(A),l:"Con pádel la víspera"},b:{n:B.length,v:avg(B),l:"Sin pádel la víspera"},u:"sobre 5 de piernas",min:0.4,dec:1})}
+  /* 3 · Pádel por la tarde y las horas de sueño de esa noche */
+  {const tarde=new Set(padel.filter(w=>new Date(w.start).getHours()>=17).map(w=>localKey(addDays(new Date(w.start),1)))), A=[],B=[];
+    Object.entries(sleepBy).forEach(([d,h])=>(tarde.has(d)?A:B).push(h));
+    out.push({k:"padel-sueno",ic:"🌙",t:"Pádel por la tarde y lo que duermes después",a:{n:A.length,v:avg(A),l:"Noches tras pádel de tarde"},b:{n:B.length,v:avg(B),l:"El resto de noches"},u:"h de sueño",min:0.4,dec:1})}
+  /* 4 · Deporte por la tarde y la mínima de glucosa de esa noche (solo noches con lecturas suficientes) */
+  {const acts=activities().filter(x=>x.min>0), A=[],B=[];
+    for(let i=1;i<=60;i++){const d=addDays(now,-i);d.setHours(23,0,0,0);const ini=+d, mn=nocheCubierta(ini,ini+8*36e5);if(mn==null)continue;
+      const d0=new Date(d);d0.setHours(15,0,0,0);
+      (acts.some(x=>x.start>=+d0&&x.start<ini+2*36e5)?A:B).push(mn)}
+    const low=a=>a.filter(v=>v<70).length;
+    out.push({k:"tarde-noche",ic:"🩸",t:"Deporte por la tarde y tu glucosa de noche",a:{n:A.length,v:avg(A),l:"Noches tras deporte de tarde",x:A.length?`${low(A)} de ${A.length} bajaron de 70`:""},b:{n:B.length,v:avg(B),l:"Noches sin deporte de tarde",x:B.length?`${low(B)} de ${B.length} bajaron de 70`:""},u:"mg/dL de mínima",min:8,dec:0,endo:true})}
+  return out;
+}
+function patronCard(){
+  const P=patronDatos(), f=(v,dec)=>fmtNum(dec?Math.round(v*10)/10:Math.round(v));
+  const fila=p=>{const ok=p.a.n>=PATRON_MIN&&p.b.n>=PATRON_MIN;
+    if(!ok)return `<div class="row"><div style="min-width:0"><div style="font-weight:600">${p.ic} ${esc(p.t)}</div><div class="small muted">Aún aprendiendo: ${p.a.n} y ${p.b.n} casos, hacen falta ${PATRON_MIN} de cada.</div></div></div>`;
+    const d=p.a.v-p.b.v, claro=Math.abs(d)>=p.min;
+    return `<div class="row" style="align-items:flex-start"><div style="min-width:0"><div style="font-weight:600">${p.ic} ${esc(p.t)}</div>
+      <div class="small muted">${esc(p.a.l)}: <b class="num" style="color:var(--text)">${f(p.a.v,p.dec)}</b> (${p.a.n} veces)${p.a.x?` · ${esc(p.a.x)}`:""}</div>
+      <div class="small muted">${esc(p.b.l)}: <b class="num" style="color:var(--text)">${f(p.b.v,p.dec)}</b> (${p.b.n} veces)${p.b.x?` · ${esc(p.b.x)}`:""}</div>
+      <div class="small" style="color:${claro?"var(--ball)":"var(--muted)"};font-weight:600">${claro?`${d>0?"+":"−"}${f(Math.abs(d),p.dec)} ${esc(p.u)}`:"Sin diferencia clara"}${p.endo&&claro?" · coméntalo con tu endocrino":""}</div></div></div>`};
+  return `<section class="card patron"><div class="eyebrow" style="margin-bottom:6px">Tu patrón</div>
+   ${P.map(fila).join("")}
+   <div class="small muted" style="margin-top:8px">Son coincidencias en tus datos, no causas, y con pocos casos pueden cambiar. No dan dosis ni cantidades: eso es de tu endocrino.</div></section>`;
+}
+
+/* ---- Tu mes en una imagen: solo entrenamiento, nada de salud ---- */
+function mesDatos(now=new Date()){
+  const ref=now.getDate()<=3?new Date(now.getFullYear(),now.getMonth()-1,1):new Date(now.getFullYear(),now.getMonth(),1), fin=new Date(ref.getFullYear(),ref.getMonth()+1,1);
+  const en=t=>{const d=new Date(t);return d>=ref&&d<fin};
+  const ses=S.sessions.filter(s=>s.status!=="en curso"&&en(s.start)), ids=new Set(ses.map(s=>s.id)), pad=realWorkouts().filter(w=>w.padel&&en(w.start));
+  const kg=Math.round(S.sets.filter(x=>ids.has(x.sid)&&x.reps).reduce((a,x)=>{const e=exById(x.ex);return a+((x.kg||0)+(e&&e.barbell?20:0))*x.reps},0));
+  const dias={};ses.forEach(s=>{dias[new Date(s.start).getDate()]="g"});pad.forEach(w=>{const d=new Date(w.start).getDate();dias[d]=dias[d]==="g"||dias[d]==="x"?"x":"p"});
+  return {ref,nDias:new Date(ref.getFullYear(),ref.getMonth()+1,0).getDate(),ses:ses.length,min:ses.reduce((a,s)=>a+(+s.minutes||0),0),kg,padMin:pad.reduce((a,w)=>a+(+w.minutes||0),0),padN:pad.length,dias,activos:Object.keys(dias).length};
+}
+async function shareMes(){
+  const m=mesDatos();if(!m.ses&&!m.padN){toast("Este mes aún no hay nada apuntado");return}
+  try{await Promise.all([document.fonts.load('800 120px "Barlow Condensed"'),document.fonts.load('600 40px "Inter"')])}catch(e){}
+  const W=1080,H=1350,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+  const bg=x.createLinearGradient(0,0,W,H);bg.addColorStop(0,"#16307a");bg.addColorStop(.45,"#0a1330");bg.addColorStop(1,"#05070f");x.fillStyle=bg;x.fillRect(0,0,W,H);
+  const gl=x.createRadialGradient(W-120,120,10,W-120,120,520);gl.addColorStop(0,"rgba(216,255,58,.28)");gl.addColorStop(1,"rgba(216,255,58,0)");x.fillStyle=gl;x.fillRect(0,0,W,H);
+  const D='"Barlow Condensed","Arial Narrow",sans-serif',B='"Inter",system-ui,sans-serif', rr=(X,Y,w,h,r)=>{x.beginPath();x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h)};
+  x.fillStyle="#d8ff3a";x.font=`700 34px ${B}`;x.fillText("PLAN PÁDEL · MI MES",80,130);
+  x.fillStyle="#ecf0f7";x.font=`italic 800 190px ${D}`;x.fillText(m.ref.toLocaleDateString("es-ES",{month:"long"}).toUpperCase(),74,320);
+  x.fillStyle="#92a0bb";x.font=`600 38px ${B}`;x.fillText(`${m.ref.getFullYear()} · ${m.activos} días con deporte`,80,380);
+  const st=[[m.ses,"SESIONES"],[fmtNum(Math.round(m.min/6)/10),"HORAS DE GIMNASIO"],[m.kg.toLocaleString("es-ES"),"KG MOVIDOS"],[fmtNum(Math.round(m.padMin/6)/10),"HORAS DE PÁDEL"]];
+  st.forEach((s,i)=>{const X=80+(i%2)*470,Y=440+Math.floor(i/2)*220;x.fillStyle="rgba(255,255,255,.07)";rr(X,Y,440,196,30);x.fill();
+    x.fillStyle=i===0?"#d8ff3a":"#ecf0f7";x.font=`italic 800 110px ${D}`;x.fillText(String(s[0]),X+30,Y+120);x.fillStyle="#92a0bb";x.font=`700 26px ${B}`;x.fillText(s[1],X+32,Y+166)});
+  /* el mes día a día: gimnasio azul, pádel amarillo, los dos mitad y mitad */
+  const y0=920, off=(m.ref.getDay()+6)%7, cs=118, x0=W/2-cs*3, rh=Math.ceil((off+m.nDias)/7)>5?52:62;
+  x.font=`700 24px ${B}`;x.textAlign="center";x.fillStyle="#92a0bb";["L","M","X","J","V","S","D"].forEach((l,i)=>x.fillText(l,x0+i*cs,y0-8));
+  for(let d=1;d<=m.nDias;d++){const p=d-1+off,X=x0+(p%7)*cs,Y=y0+52+Math.floor(p/7)*rh,k=m.dias[d],R=k?22:9;
+    if(k==="x"){x.fillStyle="#4c7dff";x.beginPath();x.arc(X,Y,R,Math.PI/2,Math.PI*1.5);x.fill();x.fillStyle="#d8ff3a";x.beginPath();x.arc(X,Y,R,-Math.PI/2,Math.PI/2);x.fill()}
+    else{x.fillStyle=k==="g"?"#4c7dff":k==="p"?"#d8ff3a":"rgba(255,255,255,.14)";x.beginPath();x.arc(X,Y,R,0,7);x.fill()}}
+  x.textAlign="left";x.font=`600 26px ${B}`;x.fillStyle="#4c7dff";x.beginPath();x.arc(92,H-58,12,0,7);x.fill();x.fillStyle="#92a0bb";x.fillText("Gimnasio",116,H-49);
+  x.fillStyle="#d8ff3a";x.beginPath();x.arc(292,H-58,12,0,7);x.fill();x.fillStyle="#92a0bb";x.fillText("Pádel",316,H-49);
+  const blob=await new Promise(res=>c.toBlob(res,"image/png")), name=`plan-padel-${m.ref.getFullYear()}-${String(m.ref.getMonth()+1).padStart(2,"0")}.png`;
+  try{const f=new File([blob],name,{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Mi mes en Plan Pádel"});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();toast("Imagen guardada")}catch(e){toast("No se pudo compartir")}
+}
 /* ============ NOVEDADES Y AJUSTES ============ */
 /* Con una ventana abierta, la página de debajo queda fija: en el iPhone el dedo movía la pantalla principal en vez de la ventana */
 let lockY=null;const _scrollTo=window.scrollTo.bind(window);
@@ -4982,9 +5135,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20z";
+const APP_VERSION="2026.12.21a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🚦","Semáforo de hoy, arriba en Hoy: sueño, pulso, isquio, glucosa de la noche y carga en un vistazo, siempre con el porqué. En Progreso: «Tu patrón» (lo que se repite en tus datos, con el número de veces) y «Mi mes en una imagen» para compartir.","2026.12.21a"],
  ["☁️","Copia de seguridad automática en tu servidor, cifrada: se guardan las 7 últimas. Se restaura en Ajustes.","2026.12.20z"],
  ["🎬","Las fases del isquio y el equilibrio ya tienen vídeo, y las mini sesiones explican cada ejercicio paso a paso: colócate, haz y ojo.","2026.12.20y"],
  ["✅","En Hoy sale «Hecho hoy»: todas las sesiones del día, también la segunda (por ejemplo, la de isquio) y el pádel.","2026.12.20x"],
@@ -5231,6 +5385,7 @@ document.addEventListener("click",e=>{
     case "exit-cancel":$("#exit")?.remove();if(P)P.lastTap=performance.now();break;
     case "save":saveSession();break;
     case "wsum":openWeekSummary();break;
+    case "mes-img":shareMes();break;
     case "wsum-close":$("#wsum")?.remove();break;
     case "bsum":openBlockSum(t.dataset.n);break;
     case "bsum-close":$("#bsum")?.remove();break;
