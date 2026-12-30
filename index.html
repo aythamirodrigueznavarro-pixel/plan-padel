@@ -4687,6 +4687,43 @@ async function gliveSync(){
   catch(e){} /* sin conexión: se vuelve a intentar en un minuto */
   finally{gliveSending=false}
 }
+/* Copia de seguridad en tu servidor: comprimida y cifrada aquí con tu clave, una al día y las 7 últimas */
+const GLIVE_COPIA="https://n8n.arnpropiedades.com/webhook/plan-padel-copia", COPIA_SIG="planpadel-copia";
+const b64=u=>{let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const copiaKey=async k=>crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",new TextEncoder().encode("copia:"+k)),"AES-GCM",false,["encrypt","decrypt"]);
+const zip=(u,S_)=>new Response(new Blob([u]).stream().pipeThrough(new S_("gzip"))).arrayBuffer();
+async function copiaPack(txt,k){
+  const iv=crypto.getRandomValues(new Uint8Array(12)), z=await zip(new TextEncoder().encode(txt),CompressionStream);
+  return {iv:b64(iv),blob:b64(new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await copiaKey(k),z)))};
+}
+async function copiaUnpack(c,k){
+  const z=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(c.iv)},await copiaKey(k),unb64(c.blob));
+  return new TextDecoder().decode(await zip(new Uint8Array(z),DecompressionStream));
+}
+/* La glucosa va cada 15 min para que la copia no engorde */
+function copiaTexto(){
+  const G=new Map();(S.health.glucose||[]).forEach(g=>{const n=Math.floor(+new Date(g.t)/9e5);if(!G.has(n))G.set(n,g)});
+  return JSON.stringify({app:"plan-padel",version:1,fecha:new Date().toISOString(),datos:{...S,health:{...S.health,glucose:[...G.values()]}}});
+}
+let copiaBusy=false;
+async function copiaSync(){
+  const k=gliveKey(); if(!k||copiaBusy||(P&&P.start)||!S.sessions.length||typeof CompressionStream==="undefined")return;
+  const sig=dayKey()+":"+S.sessions.length+":"+S.sets.length; if(localStorage.getItem(COPIA_SIG)===sig)return;
+  copiaBusy=true;
+  try{const c=await copiaPack(copiaTexto(),k);
+    const r=await fetch(GLIVE_COPIA,{method:"POST",headers:{"X-Plan-Key":k,"Content-Type":"application/json"},body:JSON.stringify({dia:localKey(new Date()),fecha:new Date().toISOString(),n:S.sessions.length,...c})});
+    if(r.ok&&(await r.json()).ok){localStorage.setItem(COPIA_SIG,sig);localStorage.setItem(COPIA_SIG+"-at",new Date().toISOString())}}
+  catch(e){} /* sin conexión: se vuelve a intentar */
+  finally{copiaBusy=false}
+}
+async function copiaRestaurar(){
+  const k=gliveKey(); if(!k){toast("Primero pega tu clave en «Glucosa del Libre»");return}
+  try{const r=await fetch(GLIVE_COPIA,{headers:{"X-Plan-Key":k},cache:"no-store"}), j=await r.json();
+    if(!j.ok){toast(j.fallo?`No hay copia: ${j.fallo}`:"No he podido leer la copia");return}
+    restore(new Blob([await copiaUnpack(j,k)]))}
+  catch(e){toast("No he podido leer la copia del servidor")}
+}
 /* Salud: el atajo «Enviar» deja los datos en el servidor y la app los recoge sola */
 const GLIVE_SAL="https://n8n.arnpropiedades.com/webhook/plan-padel-salud", GLIVE_SALAT="planpadel-salud-at";
 let gliveSalBusy=false;
@@ -4699,7 +4736,7 @@ async function gliveSalud(){
   catch(e){}
   finally{gliveSalBusy=false}
 }
-const gliveBoot=()=>{setInterval(()=>{gliveTick();gliveSync()},20000);document.addEventListener("visibilitychange",()=>{gliveTick(true);gliveSalud();gliveSync()});setTimeout(()=>{gliveTick(true);gliveSalud();gliveSync()},1500)};
+const gliveBoot=()=>{setInterval(()=>{gliveTick();gliveSync();copiaSync()},20000);document.addEventListener("visibilitychange",()=>{gliveTick(true);gliveSalud();gliveSync();copiaSync()});setTimeout(()=>{gliveTick(true);gliveSalud();gliveSync()},1500)};
 const gliveWhen=r=>`Del Libre, ${r.min<1?"ahora mismo":`hace ${r.min} min`}.`;
 /* Antes de empezar: solo rellena si no has escrito nada tú */
 async function glivePre(p){
@@ -4945,9 +4982,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.20y";
+const APP_VERSION="2026.12.20z";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["☁️","Copia de seguridad automática en tu servidor, cifrada: se guardan las 7 últimas. Se restaura en Ajustes.","2026.12.20z"],
  ["🎬","Las fases del isquio y el equilibrio ya tienen vídeo, y las mini sesiones explican cada ejercicio paso a paso: colócate, haz y ojo.","2026.12.20y"],
  ["✅","En Hoy sale «Hecho hoy»: todas las sesiones del día, también la segunda (por ejemplo, la de isquio) y el pádel.","2026.12.20x"],
  ["🦵","Con el alta, saltos, cargadas y sprints ya no vuelven de golpe: entran en 4 fases de una semana.","2026.12.20w"],
@@ -5144,6 +5182,8 @@ function openSettings(){
      <span class="small muted">Dice en alto el siguiente ejercicio y su peso, y avisa cuando quedan 10 segundos de descanso.</span>
      <button class="ghostbtn small" data-act="voice-test">Probar la voz</button></div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghostbtn small" data-act="backup">💾 Guardar copia</button><label class="ghostbtn small" style="text-align:center;cursor:pointer">Restaurar copia<input type="file" id="restore" accept="application/json,.json" hidden></label></div><p class="small muted" style="margin:0">Las fotos de progreso no van en la copia: se quedan solo en este iPhone.</p>
+   <button class="ghostbtn small" data-act="copia-vps">☁️ Restaurar la copia de mi servidor</button>
+   <span class="small muted">${localStorage.getItem("planpadel-copia-at")?`Última copia en tu servidor: ${new Date(localStorage.getItem("planpadel-copia-at")).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}.`:"Aún no hay copia en tu servidor (necesita tu clave)."} Las fotos no van.</span>
    <button class="ghostbtn small" data-act="snaps">🛟 Copias automáticas de este iPhone (14 días)</button>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghostbtn small" data-act="export-share">📤 Enviar mis registros a tu entrenador</button><button class="ghostbtn small" data-act="export">📋 Copiarlos</button></div>
    <div class="small muted">Tus datos viven solo en este iPhone (${used} KB). Nadie más los ve. Versión ${APP_VERSION}.</div>
@@ -5291,6 +5331,7 @@ document.addEventListener("click",e=>{
     case "whatsnew":$("#settings")?.remove();openWhatsNew();break;
     case "whatsnew-all":openWhatsNew(true);break;
     case "whatsnew-ok":S.seenVersion=APP_VERSION;save();$("#whatsnew")?.remove();break;
+    case "copia-vps":copiaRestaurar();break;
     case "wipe":if(confirm("¿Borrar TODOS tus registros de este iPhone? Guarda antes una copia: no se puede deshacer.")&&confirm("¿Seguro? Se borrarán sesiones, series, pesajes, glucosa, pádel y fotos de progreso.")){S={sessions:[],sets:[],health:{glucose:[],workouts:[]},seenVersion:APP_VERSION};GC=null;COACH_C=null;SN_RESCUE=null;save();snAll().then(a=>snDel(a.map(x=>x.id))).catch(()=>{}); /* borrar todo es borrar también las copias automáticas */phAll().then(ps=>ps.length&&phDel(ps.map(p=>p.id))).then(()=>{PH=[]}).catch(()=>{}); /* también las fotos */$("#settings")?.remove();render();toast("Datos borrados")}break;
     case "resume":resumeSession(false);break;
     case "resume-finish":resumeSession(true);break;
