@@ -2705,6 +2705,7 @@ function progResumen(){
    </section>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghostbtn small" data-act="wsum">📊 Resumen de la semana</button><button class="ghostbtn small" data-act="bsum">🏁 Resumen del bloque</button></div>
    <button class="ghostbtn small" data-act="mes-img">🗓️ Mi mes en una imagen</button>
+   <button class="ghostbtn small" data-act="anio-img">🏆 Mi año en una imagen</button>
    ${testsCard()}
    ${readyCard()}
    ${patronCard()}
@@ -5118,6 +5119,58 @@ async function shareMes(){
   try{const f=new File([blob],name,{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Mi mes en Plan Pádel"});return}}catch(e){if(e&&e.name==="AbortError")return}
   try{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();toast("Imagen guardada")}catch(e){toast("No se pudo compartir")}
 }
+
+/* ---- Mi año en una imagen: lo mismo que el mes, con el año entero y semana a semana. Solo entrenamiento, nada de salud ---- */
+function anioDatos(now=new Date(),year){
+  const hay=y=>S.sessions.some(s=>s.status!=="en curso"&&new Date(s.start).getFullYear()===y)||realWorkouts().some(w=>w.padel&&new Date(w.start).getFullYear()===y);
+  /* en enero se enseña el año que acaba de terminar (si tiene algo); el resto del año, el que está en curso */
+  const y=year||(now.getMonth()===0&&hay(now.getFullYear()-1)?now.getFullYear()-1:now.getFullYear());
+  const en=t=>{const d=new Date(t);return d.getFullYear()===y&&d<=now};
+  const ses=S.sessions.filter(s=>s.status!=="en curso"&&en(s.start)), ids=new Set(ses.map(s=>s.id)), pad=realWorkouts().filter(w=>w.padel&&en(w.start));
+  const kg=Math.round(S.sets.filter(x=>ids.has(x.sid)&&x.reps).reduce((a,x)=>{const e=exById(x.ex);return a+((x.kg||0)+(e&&e.barbell?20:0))*x.reps},0));
+  const lunes=d=>{const m=new Date(d.getFullYear(),d.getMonth(),d.getDate());m.setDate(m.getDate()-(m.getDay()+6)%7);return m};
+  const todo=[...ses.map(s=>({t:new Date(s.start),g:+s.minutes||0,p:0})),...pad.map(w=>({t:new Date(w.start),g:0,p:+w.minutes||0}))].sort((a,b)=>a.t-b.t);
+  const dias=new Set(todo.map(o=>localKey(o.t))), sem=[];
+  if(todo.length){const ini=lunes(todo[0].t), fin=lunes(y===now.getFullYear()?now:new Date(y,11,31));
+    for(let d=new Date(ini);d<=fin;d.setDate(d.getDate()+7))sem.push({d:new Date(d),g:0,p:0});
+    todo.forEach(o=>{const i=Math.round((lunes(o.t)-ini)/6048e5);if(sem[i]){sem[i].g+=o.g;sem[i].p+=o.p}})}
+  return {y,ses:ses.length,min:ses.reduce((a,s)=>a+(+s.minutes||0),0),kg,padMin:pad.reduce((a,w)=>a+(+w.minutes||0),0),padN:pad.length,activos:dias.size,
+    desde:todo.length?todo[0].t:null,sem,semOn:sem.filter(w=>w.g+w.p>0).length,mejor:sem.reduce((a,w)=>Math.max(a,w.g+w.p),0)};
+}
+async function anioCanvas(m){
+  try{await Promise.all([document.fonts.load('800 120px "Barlow Condensed"'),document.fonts.load('600 40px "Inter"')])}catch(e){}
+  const W=1080,H=1350,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+  const bg=x.createLinearGradient(0,0,W,H);bg.addColorStop(0,"#16307a");bg.addColorStop(.45,"#0a1330");bg.addColorStop(1,"#05070f");x.fillStyle=bg;x.fillRect(0,0,W,H);
+  const gl=x.createRadialGradient(W-120,120,10,W-120,120,520);gl.addColorStop(0,"rgba(216,255,58,.28)");gl.addColorStop(1,"rgba(216,255,58,0)");x.fillStyle=gl;x.fillRect(0,0,W,H);
+  const D='"Barlow Condensed","Arial Narrow",sans-serif',B='"Inter",system-ui,sans-serif', rr=(X,Y,w,h,r)=>{x.beginPath();x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h)}, h1=min=>fmtNum(Math.round(min/6)/10);
+  x.fillStyle="#d8ff3a";x.font=`700 34px ${B}`;x.fillText("PLAN PÁDEL · MI AÑO",80,130);
+  x.fillStyle="#ecf0f7";x.font=`italic 800 230px ${D}`;x.fillText(String(m.y),70,330);
+  const ene1=m.desde&&m.desde.getMonth()===0&&m.desde.getDate()<=7;
+  x.fillStyle="#92a0bb";x.font=`600 38px ${B}`;x.fillText(`${m.activos} días con deporte${m.desde&&!ene1?" · desde el "+m.desde.toLocaleDateString("es-ES",{day:"numeric",month:"short"}).replace(".",""):""}`,80,390);
+  const st=[[m.ses,"SESIONES"],[h1(m.min),"HORAS DE GIMNASIO"],[m.kg.toLocaleString("es-ES"),"KG MOVIDOS"],[h1(m.padMin),"HORAS DE PÁDEL"]];
+  st.forEach((s,i)=>{const X=80+(i%2)*470,Y=450+Math.floor(i/2)*220;x.fillStyle="rgba(255,255,255,.07)";rr(X,Y,440,196,30);x.fill();
+    x.fillStyle=i===0?"#d8ff3a":"#ecf0f7";x.font=`italic 800 110px ${D}`;x.fillText(String(s[0]),X+30,Y+120);x.fillStyle="#92a0bb";x.font=`700 26px ${B}`;x.fillText(s[1],X+32,Y+166)});
+  /* semana a semana: horas de gimnasio (azul) y de pádel (amarillo) apiladas */
+  const y1=1210,hh=210,n=Math.max(m.sem.length,1),paso=Math.min(153,920/n),bw=Math.max(6,paso*.68),x0=80,mx=Math.max(m.mejor,60);
+  x.fillStyle="#ecf0f7";x.font=`700 30px ${B}`;x.fillText("SEMANA A SEMANA",80,940);
+  x.fillStyle="#92a0bb";x.font=`600 28px ${B}`;x.textAlign="right";x.fillText(`${m.semOn} de ${m.sem.length} semanas · la mejor, ${h1(m.mejor)} h`,W-80,940);x.textAlign="left";
+  x.fillStyle="rgba(255,255,255,.14)";x.fillRect(x0,y1,920,2);
+  m.sem.forEach((w,i)=>{const X=x0+i*paso,g=w.g/mx*hh,p=w.p/mx*hh;
+    if(!(w.g+w.p)){x.fillStyle="rgba(255,255,255,.14)";x.fillRect(X,y1-5,bw,5);return}
+    x.fillStyle="#4c7dff";x.fillRect(X,y1-g,bw,g);x.fillStyle="#d8ff3a";x.fillRect(X,y1-g-p,bw,p)});
+  /* el nombre del mes, debajo de la primera semana de cada mes (si cabe) */
+  x.fillStyle="#92a0bb";x.font=`600 22px ${B}`;let ult=-200;
+  m.sem.forEach((w,i)=>{const X=x0+i*paso,j=new Date(w.d);j.setDate(j.getDate()+3);if((i===0||j.getDate()<=7)&&X-ult>=64){x.fillText(j.toLocaleDateString("es-ES",{month:"short"}).replace(".","").toUpperCase(),X,y1+32);ult=X}});
+  x.font=`600 26px ${B}`;x.fillStyle="#4c7dff";x.beginPath();x.arc(92,H-48,12,0,7);x.fill();x.fillStyle="#92a0bb";x.fillText("Gimnasio",116,H-39);
+  x.fillStyle="#d8ff3a";x.beginPath();x.arc(292,H-48,12,0,7);x.fill();x.fillStyle="#92a0bb";x.fillText("Pádel",316,H-39);
+  return c;
+}
+async function shareAnio(){
+  const m=anioDatos();if(!m.ses&&!m.padN){toast("Este año aún no hay nada apuntado");return}
+  const c=await anioCanvas(m), blob=await new Promise(res=>c.toBlob(res,"image/png")), name=`plan-padel-${m.y}.png`;
+  try{const f=new File([blob],name,{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Mi año en Plan Pádel"});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();toast("Imagen guardada")}catch(e){toast("No se pudo compartir")}
+}
 /* ============ WIDGET DE GLUCOSA PARA EL IPHONE (app gratuita Scriptable) ============
    La app copia al portapapeles el código del widget con tu clave ya puesta: la clave no está en este código ni sale de tu iPhone.
    El widget pide la lectura a tu servidor, igual que la app. iOS decide cada cuánto lo refresca (suele ser 5 a 15 min):
@@ -5224,9 +5277,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2027.01.01a";
+const APP_VERSION="2027.01.01b";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🏆","Mi año en una imagen: en Progreso, debajo de «Mi mes». Sesiones, horas de gimnasio y de pádel, kilos movidos y tu año semana a semana, para guardar o compartir. En enero enseña el año que acaba de terminar.","2027.01.01b"],
  ["🗂️","Hoy, más corta: arriba lo del día y «Te toca hoy»; lo demás va en cajones que se abren al tocar (la sesión paso a paso, más entrenos, tu lesión, tu semana y el entrenador). No se ha quitado nada. Y antes de un pádel apuntado, botón para calentar 8 minutos (suave mientras vuelves del isquio).","2027.01.01a"],
  ["📱","Widget de glucosa para la pantalla del iPhone, con la curva de las últimas 12 horas: Ajustes → Widget de glucosa.","2026.12.21b"],
  ["🚦","Semáforo de hoy, arriba en Hoy: sueño, pulso, isquio, glucosa de la noche y carga en un vistazo, siempre con el porqué. En Progreso: «Tu patrón» (lo que se repite en tus datos, con el número de veces) y «Mi mes en una imagen» para compartir.","2026.12.21a"],
@@ -5478,6 +5532,7 @@ document.addEventListener("click",e=>{
     case "save":saveSession();break;
     case "wsum":openWeekSummary();break;
     case "mes-img":shareMes();break;
+    case "anio-img":shareAnio();break;
     case "cal-pre":startSession(materialize(calPreDay(),new Date()));break;
     case "widget":openWidget();break;
     case "widget-close":$("#widgetsheet")?.remove();break;
