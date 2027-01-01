@@ -454,6 +454,19 @@ nav.tabs button[aria-selected="true"]{flex:2;flex-direction:row;gap:8px;backgrou
 /* Peso previsto, discos y aproximación */
 .plan{font-size:12.5px;font-weight:600;margin-top:2px}.plan b{color:var(--ball)}.plan i{font-style:normal;font-size:11px;font-weight:700}.plan i.up{color:var(--ok)}.plan i.dn{color:var(--warn)}
 .ramp{margin:4px 0 6px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}.ramp summary{cursor:pointer;font-weight:600;color:var(--muted);list-style:none}.ramp summary::-webkit-details-marker{display:none}.ramp div{margin-top:6px;line-height:1.6;color:var(--text)}
+/* Cajones de Hoy */
+.cajon>summary{list-style:none;display:grid;grid-template-columns:40px 1fr 16px;gap:12px;align-items:center;padding:12px 16px;border-radius:22px;background:var(--glass),var(--surface);border:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cajon>summary::-webkit-details-marker,.semaf-d>summary::-webkit-details-marker{display:none}
+.cajon .cj-i{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-size:19px;background:rgba(255,255,255,.07)}
+.cajon .cj-s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.cajon .cj-w{color:var(--warn);font-weight:600}
+.cajon>summary>.chev{color:var(--muted);font-size:22px;transition:transform .2s}
+.cajon[open]>summary>.chev{transform:rotate(90deg)}
+.cajon[open]>summary{border-color:color-mix(in srgb,var(--m1) 45%,transparent)}
+.cajon .cj-b{display:flex;flex-direction:column;gap:14px;margin-top:12px;padding-left:10px;border-left:2px solid color-mix(in srgb,var(--m1) 35%,transparent)}
+.semaf-d>summary{list-style:none;cursor:pointer}
+.semaf-d>summary::after{content:" ›"}
+.semaf-d[open]>summary::after{content:" ⌄"}
 @media print{body::after{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -570,6 +583,8 @@ const RECOVERY={id:"X",wd:3,title:"Movilidad y rodillo",sub:"Opcional, 20 minuto
 
 /* En casa (opcional): para cuando no puedes ir al gimnasio o te apetece moverte. TRX, elástico, barra de dominadas, suelo y rodillo.
    No cuenta como A, B, C ni D: la sesión de gimnasio que tocaba hoy se recoloca en la semana. */
+/* Versión suave del final del calentamiento, mientras se vuelve de una lesión de isquio */
+const CAL_SUAVE=ex("cal-suave","Entrar en calor sin explosivos","2 min: pasos laterales suaves + 10 golpes al aire por lado + 10 subidas de talones","Colócate: En el fondo de la pista, pala en mano. Haz: Pasos laterales cortos de lado a lado sin cruzar los pies, golpes al aire de derecha y de revés, y sube y baja los talones. Ojo: sin salidas rápidas, saltos ni frenadas hasta que lo diga tu fisio.","padel warm up without ball",1,["seg"],{seg:120},0);
 const HOME={id:"H",wd:0,title:"En casa · TRX, elástico y barra",sub:"Opcional, unos 30 minutos con lo que tienes en casa: pierna a una pierna, dominadas y flexiones en la plancha, el giro del golpe, la rueda de abdominales y un poco de rodillo. La sesión de gimnasio de hoy te la recoloco en la semana si cabe.",kinds:["casa"],gym:30,padel:0,rpe:[5,6],warn:"Mide la glucosa antes de empezar y ten el gel a mano, también en casa.",blocks:[
  {id:"h0",mat:"Esterilla, el elástico atado a la barra o a la puerta y 2 m libres.",title:"Calentamiento",note:"1 vuelta · 5 min",ex:[
   ex("h-tobillo","Tobillo contra la pared","10 por pierna","Pie a un palmo de la pared: lleva la rodilla a tocarla sin levantar el talón.","knee to wall ankle mobility",1,["reps"],{reps:10},0),
@@ -1099,7 +1114,7 @@ function materialize(day,date=new Date(),opts={}){
   const sub=nn.length?nn.join(" ")+" "+base.sub:base.sub;
   const sinSaltos=soft||(Array.isArray(opts.inj)&&opts.inj.length>0); /* el título no promete lo que no sale */
   const title=sinSaltos?String(base.title).replace("contraste pesado, frenadas y rodilla","fuerza y rodilla"):base.title;
-  return {...base,title,sub,blocks,arriba,week:w,weekText:W.t,short:!!opts.short,mid,block:bk.n,adj:adjN?adj:0,soft};
+  return {...base,title,sub,blocks:calSoft(blocks,date),arriba,week:w,weekText:W.t,short:!!opts.short,mid,block:bk.n,adj:adjN?adj:0,soft};
 }
 function softCard(){
   const now=new Date(),base=todayBase(),rs=softOn(now)?SOFT:retStage(now);if(!rs||!GYM_IDS.includes(base.id))return "";
@@ -1236,7 +1251,7 @@ Object.assign(VIDEOS,{"p-equilibrio": {"v": "HIjmx9X3WNo", "autor": "Proet Ejerc
 VIDEOS["rm-pecho"]=VIDEOS["lanz-pecho"];VIDEOS["rm-press"]=VIDEOS["press-db"];VIDEOS["rm-remo"]={v:"8hQ-mB5G0EE",autor:"Vitafit"};
 ["globo-react","rsa","a-bici","b-bici","c-bici","d-bici","v-bici"].forEach(k=>delete VIDEOS[k]);
 const ytId=u=>{const m=String(u||"").match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);return m?m[1]:(/^[\w-]{11}$/.test(u)?u:null)};
-function allEx(){const out=[],add=e=>{out.push(e);if(e.wk)Object.values(e.wk).forEach(o=>{if(o.id)out.push({...e,...o})})};
+function allEx(){const out=[CAL_SUAVE],add=e=>{out.push(e);if(e.wk)Object.values(e.wk).forEach(o=>{if(o.id)out.push({...e,...o})})};
   const b2=Object.values(B2), b3=Object.values(B3), b1=[...DAYS,ACTIVATION], tp=blockOf().tpl;
   [...(tp===3?[...b3,...b2,...b1]:tp===2?[...b2,...b3,...b1]:[...b1,...b2,...b3]),{blocks:[...Object.values(EXTRA),REMATE]},{blocks:[{ex:Object.values(CALF)}]},{blocks:[PISTA_BLOCK]}].forEach(d=>d.blocks.forEach(b=>{b.ex.forEach(add);if(b.wk)Object.values(b.wk).forEach(o=>(o.ex||[]).forEach(add))}));
   /* mini sesiones, gimnasio extra y casa: sin esto no abría el vídeo ni salía el nombre */
@@ -1372,7 +1387,7 @@ function restDay(wd,dt){const isT=dt?sameDay(dt,new Date()):wd===(new Date().get
 function pastDayObj(dt){
   const wd=(dt.getDay()+6)%7+1, ses=sessionsOn(dt), pad=workoutsOn(dt).filter(w=>w.padel);
   const pm=pad.reduce((a,w)=>a+w.minutes,0), ptxt=pad.map(w=>`${KIND_LABEL[padelKind(w)]||"Pádel"} ${w.minutes}'${w.res?" · "+w.res:""}`).join(" + ");
-  if(ses.length){const id=(ses.find(s=>!s.own&&!MINI[s.dayId])||ses.find(s=>!s.own)||ses[0]).dayId, d=id==="D-act"?ACTIVATION:[...DAYS,HOME,FREE,...Object.values(MINI)].find(x=>x.id===id)||RECOVERY;
+  if(ses.length){const id=(ses.find(s=>!s.own&&!MINI[s.dayId]&&s.dayId!=="CP")||ses.find(s=>!s.own&&s.dayId!=="CP")||ses[0]).dayId, d=id==="D-act"?ACTIVATION:[...DAYS,HOME,FREE,CALPRE,...Object.values(MINI)].find(x=>x.id===id)||RECOVERY;
     return {...d,wd,sub:`Hecha${ses.length>1?` (${ses.length} sesiones)`:""}.${pm?` Además, pádel: ${ptxt}.`:""}`,kinds:d.kinds.filter(k=>k!=="padel"),done:true}}
   const c=compOn(dt);
   if(pad.length)return {...RECOVERY,id:"P",wd,title:c?`🏆 ${c.name}`:pad.length>1?"Pádel":`Pádel · ${KIND_LABEL[padelKind(pad[0])]||"partido"}`,sub:`${ptxt}. Sin gimnasio ese día.`,kinds:c?["compite"]:[],gym:0,padel:pm,blocks:[],done:true};
@@ -1686,11 +1701,11 @@ function preMatchCard(){
   if(v){const g=glGuide(v.v,null);return `<section class="card coach" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow" style="color:var(--ball)">Antes de jugar · ${esc(x.txt)} a las ${x.h}</div>
     <div style="color:var(--ok);font-weight:600">✓ Glucosa apuntada: ${Math.round(v.v)} mg/dL</div>${g?`<div class="small" style="padding:10px 12px;border-radius:12px;border-left:4px solid ${g.c};background:var(--surface2);color:var(--text)">${esc(g.t)}<div class="muted" style="margin-top:4px;font-size:11px">Guía general para la diabetes tipo 1. Manda lo que te diga tu endocrino.</div></div>`:""}
     <p class="small muted" style="margin:0">Al apuntar el partido ya te saldrá puesta. Ten el gel a mano.</p>
-    <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end"><div class="field"><label for="pre-g">Volver a medir (mg/dL)</label><input id="pre-g" inputmode="numeric" placeholder="mg/dL"></div><button class="ghostbtn small" data-act="pre-g-save" data-ref="${esc(x.o.id)}">Cambiar</button></div></section>`}
+    <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end"><div class="field"><label for="pre-g">Volver a medir (mg/dL)</label><input id="pre-g" inputmode="numeric" placeholder="mg/dL"></div><button class="ghostbtn small" data-act="pre-g-save" data-ref="${esc(x.o.id)}">Cambiar</button></div>${calPreBtn()}</section>`}
   const lg=latestGlucose(), auto=lg&&Date.now()-new Date(lg.t)<20*6e4?String(Math.round(lg.v)):"";
   return `<section class="card coach" style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow" style="color:var(--ball)">Antes de jugar · ${esc(x.txt)} a las ${x.h}</div>
     <p class="small" style="margin:0">¿Cómo vas de glucosa? Apúntala ahora y no tendrás que acordarte después.</p>
-    <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end"><div class="field"><label for="pre-g">Glucosa (mg/dL)</label><input id="pre-g" inputmode="numeric" placeholder="mg/dL" value="${auto}"></div><button class="ballbtn" style="font-size:16px;padding:12px 18px" data-act="pre-g-save" data-ref="${esc(x.o.id)}">Apuntar</button></div></section>`;
+    <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end"><div class="field"><label for="pre-g">Glucosa (mg/dL)</label><input id="pre-g" inputmode="numeric" placeholder="mg/dL" value="${auto}"></div><button class="ballbtn" style="font-size:16px;padding:12px 18px" data-act="pre-g-save" data-ref="${esc(x.o.id)}">Apuntar</button></div>${calPreBtn()}</section>`;
 }
 /* Antes de la clase con tu entrenador (hoy o mañana): lo que más te falla, para que lo trabajéis */
 function coachClassInfo(now=new Date()){
@@ -1898,7 +1913,7 @@ function coachNotes(){
   if(!lastB||now-new Date(lastB.d)>5*864e5)N.push({i:"⚖️",t:"Pésate mañana al levantarte: en ayunas, después del baño y antes de beber."});
   const lastW=B.filter(b=>b.waist!=null).at(-1);
   if(wd===1&&(!lastW||now-new Date(lastW.d)>6*864e5))N.push({i:"📏",t:"Hoy es lunes: mide la cintura a la altura del ombligo, en ayunas, y apúntala en Progreso → Cuerpo → Tu cuerpo.",act:"go-progreso",pt:"cuerpo"});
-  const lastS=S.sessions.filter(s=>s.status!=="en curso").at(-1);
+  const lastS=S.sessions.filter(s=>s.status!=="en curso"&&s.dayId!=="CP").at(-1);
   if(lastS&&lastS.pain&&now-new Date(lastS.start)<3*864e5)PAINZ.filter(z=>lastS.pain[z.k]>=4).forEach(z=>N.push({i:"🩹",t:`${z.n}: marcó ${lastS.pain[z.k]}/10 en la última sesión. Hoy, ${z.tip}`}));
   {const lp=S.health.workouts.filter(w=>w.padel&&w.pain&&now-new Date(w.start)<3*864e5&&!(lastS&&new Date(lastS.start)>new Date(w.start))).sort((a,b)=>new Date(a.start)-new Date(b.start)).at(-1);
    if(lp)Object.entries(lp.pain).filter(([,v])=>v>=4).forEach(([k,v])=>{const z=PAINZ.find(x=>x.k===k);N.push({i:k==="rodilla"?"🦵":"🩹",t:z?`${z.n}: marcó ${v}/10 en el pádel. Hoy, ${z.tip}`:`La rodilla marcó ${v}/10 en el pádel. Si hoy sigue molestando, nada de saltos ni frenadas; si dura más de una semana, que la vea tu fisio.`})})}
@@ -2436,7 +2451,6 @@ function renderHoy(){
    ${snRescueCard()}
    ${resumeCard()}
    ${needGCard()}
-   ${hechoHoyCard()}
    ${preMatchCard()}
    ${plannedLogCard()}
    <section class="card hero${GYM_IDS.includes(d.id[0])?" wmk":""}" style="display:flex;flex-direction:column">
@@ -2457,45 +2471,23 @@ function renderHoy(){
      ${homeBtn(d,done,md,now)}
      ${md||GYM_IDS.includes(d.id)||d.id==="D-act"||d.id==="H"||d.id==="L"?"":ownMobBtn(now)}
    </section>
-   ${miniCard()}
-   <section class="tiles" aria-label="Cómo llegas hoy">
-     <div class="tile"><span style="color:var(--ball)">${ICON.drop} ${g&&mins<120?`Hace ${mins} min`:g&&mins<720?`Hace ${Math.round(mins/60)} h`:"Glucosa"}</span><b class="num">${g&&mins<720?Math.round(g.v):"—"}<small>mg/dL</small></b></div>
-     <div class="tile"><span style="color:var(--ball)">${ICON.watch} Pádel</span><b class="num">${padelMin}<small>min/sem</small></b></div>
-     <div class="tile"><span style="color:var(--court)">Carga</span><b class="num">${weekLoad()}<small>UA/sem</small></b></div>
-   </section>
-   ${phaseBar()}
-   ${restTrendCard(false)}
-   ${blockSumCard()}
-   ${coachAdjCard()}
-   ${rescheduleCard()}
-   ${pendingGymCard()}
-   ${postCard()}
-   ${injCard()}
-   ${fisioCard()}
-   ${vueltaCard()}
-   ${amanecerCard()}
-   ${softCard()}
-   ${painFuCard()}
+   ${hechoHoyCard()}
+   ${tocaHoy([amanecerCard(),postCard(),painFuCard(),nightCard(),playedTodayCard(),postCompCard(),rescheduleCard(),coachAdjCard(),softCard(),fuelCard(),coachClassCard(),blockSumCard(),weekSumCard(),planReminderCard(),calStaleCard()].join(""))}
    <section class="quick" aria-label="Accesos rápidos">
      <button data-act="padel-log"><i>🎾</i>Apuntar pádel</button>
      <button data-act="alarm"><i>🩹</i>Me ha pasado algo</button>
      <button data-act="import"><i>📥</i>Datos de Salud</button>
      <button data-act="wsum"><i>📊</i>Mi semana</button>
    </section>
-   ${nightCard()}
-   ${playedTodayCard()}
-   ${recoveryCard()}
-   ${fuelCard()}
-   ${weekSumCard()}
-   ${coachClassCard()}
-   ${planReminderCard()}
-   ${calStaleCard()}
-   ${postCompCard()}
-   ${coachNotes()}
-   ${weekRings()}
-   ${lastWeekCard()}
-   ${d.blocks.length?`<div class="sect"><h2>La sesión, paso a paso</h2><span>${d.blocks.length} ${d.blocks.length===1?"bloque":"bloques"}</span></div>`:""}
-   ${d.blocks.map((b,i)=>blockFold(b,i,d.id,d.adj)).join("")}
+   ${cajon("sesion","📋","La sesión, paso a paso",`${d.blocks.length} ${d.blocks.length===1?"bloque":"bloques"} · ${nEx} ejercicios`,d.blocks.map((b,i)=>blockFold(b,i,d.id,d.adj)).join(""))}
+   ${cajon("extras","🦵","Más entrenos","Pie, cadera, isquio, gimnasio extra y casa",miniCard())}
+   ${(z=>cajon("lesion","🩹","Tu lesión",z?"⚠️ Molestia activa: ábrelo para ver qué evitar":isqActivo()?"Isquio en recuperación: fisio y lista de vuelta":"Lo que dice tu fisio y la lista de vuelta",injCard()+fisioCard()+vueltaCard(),z))(injZones().length>0)}
+   ${cajon("semana","📈","Tu semana",`${padelMin} min de pádel · carga ${weekLoad()} UA`,`<section class="tiles" aria-label="Cómo llegas hoy">
+     <div class="tile"><span style="color:var(--ball)">${ICON.drop} ${g&&mins<120?`Hace ${mins} min`:g&&mins<720?`Hace ${Math.round(mins/60)} h`:"Glucosa"}</span><b class="num">${g&&mins<720?Math.round(g.v):"—"}<small>mg/dL</small></b></div>
+     <div class="tile"><span style="color:var(--ball)">${ICON.watch} Pádel</span><b class="num">${padelMin}<small>min/sem</small></b></div>
+     <div class="tile"><span style="color:var(--court)">Carga</span><b class="num">${weekLoad()}<small>UA/sem</small></b></div>
+   </section>${phaseBar()}${pendingGymCard()}${restTrendCard(false)}${weekRings()}${lastWeekCard()}`)}
+   ${cajon("entrenador","🧑‍🏫","Del entrenador","Avisos y recordatorios",coachNotes()+recoveryCard())}
   </div>`;
 }
 const stat=(v,l)=>`<div class="st"><b class="num">${v}</b><span>${l}</span></div>`;
@@ -2616,7 +2608,7 @@ const wdS=dt=>dt.toLocaleDateString("es-ES",{weekday:"short"}).replace(".","");
 function weekDI(off){
   const A=weekAssign(off), NOW=new Date(), T0=new Date();T0.setHours(0,0,0,0);
   return DAYS.map(d0=>{const dt=monday();dt.setDate(dt.getDate()+7*off+d0.wd-1);
-    const d=forDate(A[d0.wd],dt),isT=sameDay(dt,NOW),ses=sessionsOn(dt),pad=workoutsOn(dt).filter(w=>w.padel&&new Date(w.start)<=NOW),ok=ses.length>0||(pad.length>0&&(dt<T0||!d.gym)); /* un día de solo pádel, jugado y apuntado, también cuenta como hecho */
+    const d=forDate(A[d0.wd],dt),isT=sameDay(dt,NOW),ses=sessionsOn(dt),pad=workoutsOn(dt).filter(w=>w.padel&&new Date(w.start)<=NOW),ok=ses.some(s=>s.dayId!=="CP")||(pad.length>0&&(dt<T0||!d.gym)); /* un día de solo pádel, jugado y apuntado, también cuenta como hecho */
     const k=localKey(dt),plan=d.done?[]:padOn(dt).filter(p=>!padPlayed(p,dt)&&!(p.skip&&p.skip[k]));
     return {d0,dt,d,isT,ses,pad,ok,plan,comp:compOn(dt),past:dt<T0}});
 }
@@ -3080,10 +3072,10 @@ const openSession=()=>S.sessions.filter(s=>s.status==="en curso").sort((a,b)=>ne
 /* Días de partido: el calentamiento (antes de jugar) y la recuperación (al terminar) son dos sesiones
    distintas. Si fueran una, el partido entero contaría como minutos de gimnasio. */
 const isMatchDay=d=>!!d&&d.blocks.length===2&&d.blocks[0].id==="cal"&&d.blocks[1].id==="post";
-function matchPart(d,part){return {...d,blocks:d.blocks.filter(b=>b.id===part),part,title:part==="cal"?"Calentamiento competitivo":"Recuperación después de jugar"}}
-const matchDone=(part,now=new Date())=>sessionsOn(now).some(s=>s.part===part);
+function matchPart(d,part){return {...d,blocks:d.blocks.filter(b=>b.id===part).map(b=>b.id==="cal"?calBlock():b),part,title:part==="cal"?"Calentamiento competitivo":"Recuperación después de jugar"}}
+const matchDone=(part,now=new Date())=>sessionsOn(now).some(s=>s.part===part||(part==="cal"&&s.dayId==="CP"));
 const nextMatchPart=()=>matchDone("cal")||playedToday()?"post":"cal";
-function rebuildDay(s){const base=s.dayId==="D-act"?ACTIVATION:[...DAYS,ACTIVATION,HOME,FREE,...Object.values(MINI)].find(d=>d.id===s.dayId);if(!base)return null;let d=materialize(base,new Date(s.start),{...(s.mo||{}),short:!!s.short,mid:!!s.mid});
+function rebuildDay(s){if(s.dayId==="CP")return materialize(calPreDay(new Date(s.start)),new Date(s.start));const base=s.dayId==="D-act"?ACTIVATION:[...DAYS,ACTIVATION,HOME,FREE,...Object.values(MINI)].find(d=>d.id===s.dayId);if(!base)return null;let d=materialize(base,new Date(s.start),{...(s.mo||{}),short:!!s.short,mid:!!s.mid});
   if(Array.isArray(s.bl)&&s.bl.length){const keep=d.blocks.filter(b=>s.bl.includes(b.id));if(keep.length)d={...d,blocks:keep}} /* los mismos bloques con los que empezó */if(s.part&&isMatchDay(d))d=matchPart(d,s.part);if(s.extra)d=withExtra(d);if(s.fin)d=withFin(d);if(s.remate)d=withRemate(d);return s.pista?withPista(d):d}
 /* Minutos de verdad: suma los ratos entre series, cada uno como mucho 15'. Así no cuentan ni las pausas largas
    en mitad de la sesión ni las horas después si cerraste la app. */
@@ -3151,7 +3143,7 @@ function ownMobBtn(dt){
 /* Tu semana en una pantalla, con botón para copiarla */
 function weekSummaryText(now=new Date()){
   const m=monday(now), end=addDays(m,7), inW=d=>new Date(d)>=m&&new Date(d)<end, mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null, f=v=>fmtNum(Math.round(v*10)/10);
-  const ses=S.sessions.filter(s=>s.status!=="en curso"&&inW(s.start)), gym=ses.filter(s=>!s.own&&s.dayId!=="X"&&!MINI[s.dayId]), mob=ses.length-gym.length;
+  const ses=S.sessions.filter(s=>s.status!=="en curso"&&inW(s.start)), gym=ses.filter(s=>!s.own&&s.dayId!=="X"&&s.dayId!=="CP"&&!MINI[s.dayId]), mob=ses.length-gym.length;
   const pad=realWorkouts().filter(w=>w.padel&&inW(w.start)), sum=a=>a.reduce((x,w)=>x+(+w.minutes||0),0), hm=n=>`${Math.floor(n/60)} h ${n%60} min`;
   const L=[`Semana del ${m.toLocaleDateString("es-ES",{day:"numeric",month:"long"})}`,
     `Gimnasio: ${gym.length} ${gym.length===1?"sesión":"sesiones"} (${hm(sum(gym))})${gym.length?` · ${gym.map(s=>s.title.split(" · ")[0]).join(", ")}`:""}`];
@@ -5034,15 +5026,18 @@ function semaforoCard(){
   const x=semaforoHoy(), z=SEMAF[x.lvl];
   const dot=l=>`<i style="flex:none;width:9px;height:9px;border-radius:50%;margin-top:6px;background:${SEMAF[l].c}"></i>`;
   if(x.lvl===-1)return `<section class="card semaf" data-lvl="-1" style="padding:12px 14px"><div class="small"><b>🚦 Semáforo de hoy:</b> <span class="muted">me faltan datos para opinar (${esc(x.falta.join(", "))}). Guíate por cómo te notas.</span></div></section>`;
-  return `<section class="card semaf" data-lvl="${x.lvl}" style="display:flex;flex-direction:column;gap:10px;border-color:color-mix(in srgb,${z.c} 45%,transparent)">
-   <div class="eyebrow">Semáforo de hoy</div>
-   <div style="display:flex;align-items:center;gap:14px">
-     <span aria-hidden="true" style="flex:none;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,${z.c} 70%,#fff),${z.c} 62%);box-shadow:0 0 0 6px color-mix(in srgb,${z.c} 18%,transparent),0 10px 26px -8px ${z.c}"></span>
-     <div style="min-width:0"><div class="title" style="font-size:30px">${z.t}</div><div class="small" style="color:var(--text)">${z.s}</div></div>
+  const ojo=x.sen.filter(s=>s.lvl>0), bien=x.sen.filter(s=>s.lvl===0), li=s=>`<div class="small" style="display:flex;gap:8px;align-items:flex-start">${dot(s.lvl)}<span>${s.ic} ${esc(s.t)}</span></div>`;
+  return `<section class="card semaf" data-lvl="${x.lvl}" style="display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-color:color-mix(in srgb,${z.c} 45%,transparent)">
+   <div style="display:flex;align-items:center;gap:12px">
+     <span aria-hidden="true" style="flex:none;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,${z.c} 70%,#fff),${z.c} 62%);box-shadow:0 0 0 5px color-mix(in srgb,${z.c} 18%,transparent)"></span>
+     <div style="min-width:0"><div class="eyebrow">Semáforo de hoy</div><div class="title" style="font-size:26px">${z.t}</div></div>
    </div>
-   ${x.sen.length?`<div style="display:flex;flex-direction:column;gap:5px">${x.sen.map(s=>`<div class="small" style="display:flex;gap:8px;align-items:flex-start">${dot(s.lvl)}<span>${s.ic} ${esc(s.t)}</span></div>`).join("")}</div>`:""}
-   ${x.falta.length?`<div class="small muted">Sin dato de: ${esc(x.falta.join(", "))}.</div>`:""}
-   <div class="small muted">Es una ayuda para decidir, comparada con lo habitual en ti. No bloquea nada ni sustituye a tu fisio o a tu equipo de diabetes.</div>
+   ${ojo.length?`<div style="display:flex;flex-direction:column;gap:5px">${ojo.map(li).join("")}</div>`:`<div class="small" style="color:var(--text)">${z.s}</div>`}
+   <details class="semaf-d" data-fold="cj:semaf"${FOLD["cj:semaf"]?" open":""}><summary class="small muted">Ver todo lo que he mirado</summary>
+     <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px">${bien.map(li).join("")}
+     ${ojo.length?`<div class="small" style="color:var(--text)">${z.s}</div>`:""}
+     ${x.falta.length?`<div class="small muted">Sin dato de: ${esc(x.falta.join(", "))}.</div>`:""}
+     <div class="small muted">Es una ayuda para decidir, comparada con lo habitual en ti. No bloquea nada ni sustituye a tu fisio o a tu equipo de diabetes.</div></div></details>
   </section>`;
 }
 
@@ -5191,6 +5186,32 @@ async function widgetCopy(){
   const k=gliveKey();if(!k){toast("Falta conectar la glucosa en vivo");return}
   try{await navigator.clipboard.writeText(widgetCode(k));toast("Código copiado: pégalo en Scriptable")}catch(e){toast("No se pudo copiar")}
 }
+/* ============ HOY EN CUATRO ZONAS: cajones plegables y calentamiento antes de jugar ============
+   Cajones: lo que no es de hoy va plegado en una línea; se abre al tocar y la app recuerda cómo lo dejaste.
+   Dentro está lo mismo que antes: no se quita nada. Los avisos de lesión salen en la propia línea del cajón. */
+const CJ_KEY="planpadel-cajones";
+try{Object.assign(FOLD,JSON.parse(localStorage.getItem(CJ_KEY)||"{}"))}catch(e){}
+document.addEventListener("toggle",e=>{const k=e.target&&e.target.dataset&&e.target.dataset.fold;if(!k||k.indexOf("cj:")!==0)return;
+  try{const o=JSON.parse(localStorage.getItem(CJ_KEY)||"{}");o[k]=e.target.open;localStorage.setItem(CJ_KEY,JSON.stringify(o))}catch(_){}},true);
+function cajon(k,ic,t,sub,body,warn){
+  if(!body||!body.trim())return "";
+  return `<details class="cajon" data-fold="cj:${k}"${FOLD["cj:"+k]?" open":""}><summary><span class="cj-i" aria-hidden="true">${ic}</span><div style="min-width:0"><h3 class="h3">${esc(t)}</h3>${sub?`<div class="small cj-s${warn?" cj-w":" muted"}">${esc(sub)}</div>`:""}</div><span class="chev" aria-hidden="true">›</span></summary><div class="cj-b">${body}</div></details>`;
+}
+/* «Te toca hoy»: solo sale si hay algo que contestar o decidir hoy */
+const tocaHoy=body=>body&&body.trim()?`<div class="sect toca"><h2>Te toca hoy</h2></div>${body}`:"";
+
+/* ---- Calentamiento antes de jugar (8 min): el mismo de los días de competición, para cualquier pádel apuntado ----
+   Volviendo de una lesión de isquio (sin el alta o en la vuelta gradual) la parte rápida se cambia por una suave: sin salidas, saltos ni frenadas. */
+const calBlock=(date=new Date())=>{const b=WARMUP[0];return retStage(date)?{...b,title:"Calentamiento suave · 6 min",note:"Antes de pelotear, sin explosivos",ex:b.ex.map(e=>e.id==="cal-chispa"?CAL_SUAVE:e)}:b};
+/* Cualquier día que lleve el calentamiento (también los de competición) lo recibe ya en su versión suave si toca */
+function calSoft(blocks,date){return retStage(date)?blocks.map(b=>b.id==="cal"?calBlock(date):b):blocks}
+const CALPRE={id:"CP",wd:0,title:"Calentamiento antes de jugar",sub:"Ocho minutos para entrar a la pista con el cuerpo listo.",kinds:["suave"],gym:8,padel:0,rpe:[2,3],warn:null,blocks:[]};
+const calPreDay=(date=new Date())=>({...CALPRE,blocks:[calBlock(date)]});
+const calHecho=(now=new Date())=>matchDone("cal",now);
+function calPreBtn(){
+  if(calHecho())return `<div class="small" style="color:var(--ok);font-weight:600">✓ Calentamiento hecho</div>`;
+  return `<button class="ghostbtn" data-act="cal-pre">🔥 Calentar antes de jugar (${retStage(new Date())?"6 min, suave":"8 min"})</button>`;
+}
 /* ============ NOVEDADES Y AJUSTES ============ */
 /* Con una ventana abierta, la página de debajo queda fija: en el iPhone el dedo movía la pantalla principal en vez de la ventana */
 let lockY=null;const _scrollTo=window.scrollTo.bind(window);
@@ -5203,9 +5224,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2026.12.21b";
+const APP_VERSION="2027.01.01a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🗂️","Hoy, más corta: arriba lo del día y «Te toca hoy»; lo demás va en cajones que se abren al tocar (la sesión paso a paso, más entrenos, tu lesión, tu semana y el entrenador). No se ha quitado nada. Y antes de un pádel apuntado, botón para calentar 8 minutos (suave mientras vuelves del isquio).","2027.01.01a"],
  ["📱","Widget de glucosa para la pantalla del iPhone, con la curva de las últimas 12 horas: Ajustes → Widget de glucosa.","2026.12.21b"],
  ["🚦","Semáforo de hoy, arriba en Hoy: sueño, pulso, isquio, glucosa de la noche y carga en un vistazo, siempre con el porqué. En Progreso: «Tu patrón» (lo que se repite en tus datos, con el número de veces) y «Mi mes en una imagen» para compartir.","2026.12.21a"],
  ["☁️","Copia de seguridad automática en tu servidor, cifrada: se guardan las 7 últimas. Se restaura en Ajustes.","2026.12.20z"],
@@ -5456,6 +5478,7 @@ document.addEventListener("click",e=>{
     case "save":saveSession();break;
     case "wsum":openWeekSummary();break;
     case "mes-img":shareMes();break;
+    case "cal-pre":startSession(materialize(calPreDay(),new Date()));break;
     case "widget":openWidget();break;
     case "widget-close":$("#widgetsheet")?.remove();break;
     case "widget-copy":widgetCopy();break;
