@@ -2472,6 +2472,7 @@ function renderHoy(){
      ${d.gym&&!done?hipoAviso():""}
      ${done?`<div class="hdone"><i>✓</i><span>Sesión guardada · RPE ${done.rpe} · carga ${done.rpe*done.minutes} UA</span></div>`:`${md&&matchDone("cal")?`<div class="hdone"><i>✓</i><span>Calentamiento hecho</span></div>`:""}<button class="go" data-act="start"><i>${ICON.play}</i><span>${md?(nextMatchPart()==="post"?"Recuperación (al acabar de jugar)":"Empezar calentamiento"):d.kinds.includes("compite")||d.id==="sab"||d.id==="dom"?"Empezar calentamiento":"Empezar sesión"}</span><em aria-hidden="true">→</em></button>`}
      ${homeBtn(d,done,md,now)}
+     ${md||preMatchItem(now)?"":calPreBtn()}
      ${md||GYM_IDS.includes(d.id)||d.id==="D-act"||d.id==="H"||d.id==="L"?"":ownMobBtn(now)}
    </section>
    ${hechoHoyCard()}
@@ -5294,9 +5295,10 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2027.01.02a";
+const APP_VERSION="2027.01.02b";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
+ ["🔥","«Calentar antes de jugar» sale ahora siempre en Hoy, aunque no tengas el partido apuntado.","2027.01.02b"],
  ["🔥","«Calentar antes de jugar» trae ahora todo: entrar en calor, activación del isquio y pelotear de menos a más.","2027.01.02a"],
 ["🖼️","«Mi mes» y «Mi año» ahora se ven dentro de la app antes de guardarlas: mantén el dedo sobre la imagen para guardarla en Fotos, o pulsa «Compartir o guardar».","2027.01.01c"],
  ["🏆","Mi año en una imagen: en Progreso, debajo de «Mi mes». Sesiones, horas de gimnasio y de pádel, kilos movidos y tu año semana a semana, para guardar o compartir. En enero enseña el año que acaba de terminar.","2027.01.01b"],
