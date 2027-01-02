@@ -511,10 +511,13 @@ const BLOCK={get phase(){return blockOf().phase},get n(){return blockOf().n},get
 /* presc admite {S} (series de esa semana) y {R} (RIR de esa semana) */
 const ex=(id,name,presc,cue,video,sets,metrics,defaults,rest,barbell=false,opt={})=>({id,name,presc,cue,video,sets,metrics,defaults,rest,barbell,...opt});
 const WARMUP=[
- {id:"cal",title:"Calentamiento competitivo · 8 min",note:"Antes de pelotear",ex:[
+ {id:"cal",title:"Calentamiento competitivo · 12 min",note:"Antes de jugar",ex:[
+  ex("cal-entrar","Entrar en calor","3 min: caminar rápido o trote muy suave","Colócate: Fuera de la pista o alrededor de ella. Haz: Camina rápido o trota muy suave, subiendo poco a poco. Ojo: sin arrancadas.","easy warm up jog",1,["seg"],{seg:180},0),
   ex("cal-movil","Movilidad dinámica","Cadera, tobillo y hombro · 2 min","Todo en movimiento, nada de estiramientos quietos.","padel dynamic warm up",1,["seg"],{seg:120},0),
   ex("cal-activ","Activación","10 sentadillas + 10 zancadas + 10 W con goma","Ritmo vivo.","dynamic warm up squat lunge",1,["reps"],{reps:30},0),
-  ex("cal-chispa","Chispa","3 salidas laterales + 3 saltos + 3 frenadas por lado + 2 retrocesos al globo","Cada vez más rápido. En el globo: brazos arriba, de lado y pasitos cortos hacia atrás. Termina con pulsaciones altas.","padel warm up footwork",1,["reps"],{reps:11},0)]},
+  ex("cal-isq","Despertar el isquio","8 puentes de glúteo con las dos piernas + 8 balanceos suaves por pierna","Colócate: Boca arriba con rodillas dobladas para el puente; de pie y apoyado en la valla para los balanceos. Haz: Sube la cadera 2 segundos arriba y baja despacio; luego balancea la pierna adelante y atrás, sin forzar el recorrido. Ojo: si hay pinchazo o dolor, para y no juegues.","hamstring activation glute bridge leg swings",1,["reps"],{reps:16},0),
+  ex("cal-chispa","Chispa","3 salidas laterales + 3 saltos + 3 frenadas por lado + 2 retrocesos al globo","Cada vez más rápido. En el globo: brazos arriba, de lado y pasitos cortos hacia atrás. Termina con pulsaciones altas.","padel warm up footwork",1,["reps"],{reps:11},0),
+  ex("cal-pelota","Pelotear de menos a más","3 min: primero en la red y en el fondo, y al final los golpes fuertes","Colócate: En la pista con tu pareja. Haz: Empieza a ritmo tranquilo y sube poco a poco; deja remates y golpes fuertes para el final. Ojo: sin carreras largas a por la bola.","padel warm up rally",1,["seg"],{seg:180},0)]},
  {id:"post",title:"Después del partido · 10 min",note:"Nada más salir de la pista",ex:[
   ex("post-lumbar","Descarga lumbar","Rodillas al pecho y rotaciones tumbado · 3 min","Respira lento.","lower back decompression after sport",1,["seg"],{seg:180},0),
   ex("post-rodillo","Rodillo","Gemelos, cuádriceps y glúteo · 5 min","Sin buscar dolor.","foam roll after match",1,["seg"],{seg:300},0)]}];
@@ -5267,17 +5270,17 @@ function cajon(k,ic,t,sub,body,warn){
 /* «Te toca hoy»: solo sale si hay algo que contestar o decidir hoy */
 const tocaHoy=body=>body&&body.trim()?`<div class="sect toca"><h2>Te toca hoy</h2></div>${body}`:"";
 
-/* ---- Calentamiento antes de jugar (8 min): el mismo de los días de competición, para cualquier pádel apuntado ----
+/* ---- Calentamiento antes de jugar (12 min): el mismo de los días de competición, para cualquier pádel apuntado ----
    Volviendo de una lesión de isquio (sin el alta o en la vuelta gradual) la parte rápida se cambia por una suave: sin salidas, saltos ni frenadas. */
-const calBlock=(date=new Date())=>{const b=WARMUP[0];return retStage(date)?{...b,title:"Calentamiento suave · 6 min",note:"Antes de pelotear, sin explosivos",ex:b.ex.map(e=>e.id==="cal-chispa"?CAL_SUAVE:e)}:b};
+const calBlock=(date=new Date())=>{const b=WARMUP[0];return retStage(date)?{...b,title:"Calentamiento suave · 10 min",note:"Antes de pelotear, sin explosivos",ex:b.ex.map(e=>e.id==="cal-chispa"?CAL_SUAVE:e)}:b};
 /* Cualquier día que lleve el calentamiento (también los de competición) lo recibe ya en su versión suave si toca */
 function calSoft(blocks,date){return retStage(date)?blocks.map(b=>b.id==="cal"?calBlock(date):b):blocks}
-const CALPRE={id:"CP",wd:0,title:"Calentamiento antes de jugar",sub:"Ocho minutos para entrar a la pista con el cuerpo listo.",kinds:["suave"],gym:8,padel:0,rpe:[2,3],warn:null,blocks:[]};
+const CALPRE={id:"CP",wd:0,title:"Calentamiento antes de jugar",sub:"Todo lo de antes de entrar a la pista con el cuerpo listo.",kinds:["suave"],gym:12,padel:0,rpe:[2,3],warn:null,blocks:[]};
 const calPreDay=(date=new Date())=>({...CALPRE,blocks:[calBlock(date)]});
 const calHecho=(now=new Date())=>matchDone("cal",now);
 function calPreBtn(){
   if(calHecho())return `<div class="small" style="color:var(--ok);font-weight:600">✓ Calentamiento hecho</div>`;
-  return `<button class="ghostbtn" data-act="cal-pre">🔥 Calentar antes de jugar (${retStage(new Date())?"6 min, suave":"8 min"})</button>`;
+  return `<button class="ghostbtn" data-act="cal-pre">🔥 Calentar antes de jugar (${retStage(new Date())?"10 min, suave":"12 min"})</button>`;
 }
 /* ============ NOVEDADES Y AJUSTES ============ */
 /* Con una ventana abierta, la página de debajo queda fija: en el iPhone el dedo movía la pantalla principal en vez de la ventana */
@@ -5291,10 +5294,11 @@ new MutationObserver(syncLock).observe(document.body,{childList:true});
 new MutationObserver(syncLock).observe($("#layer"),{childList:true});
 if(window.visualViewport){const vv=window.visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty("--vvh",vv.height+"px");r.setProperty("--vvt",vv.offsetTop+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);fit()}
 document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".sheet input,.sheet textarea"))setTimeout(()=>{try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}},350)}); /* el campo que escribes queda a la vista, encima del teclado */
-const APP_VERSION="2027.01.01c";
+const APP_VERSION="2027.01.02a";
 /* [icono, texto, versión]: al abrir la app nueva solo salen las novedades desde la última versión que viste */
 const CHANGELOG=[
- ["🖼️","«Mi mes» y «Mi año» ahora se ven dentro de la app antes de guardarlas: mantén el dedo sobre la imagen para guardarla en Fotos, o pulsa «Compartir o guardar».","2027.01.01c"],
+ ["🔥","«Calentar antes de jugar» trae ahora todo: entrar en calor, activación del isquio y pelotear de menos a más.","2027.01.02a"],
+["🖼️","«Mi mes» y «Mi año» ahora se ven dentro de la app antes de guardarlas: mantén el dedo sobre la imagen para guardarla en Fotos, o pulsa «Compartir o guardar».","2027.01.01c"],
  ["🏆","Mi año en una imagen: en Progreso, debajo de «Mi mes». Sesiones, horas de gimnasio y de pádel, kilos movidos y tu año semana a semana, para guardar o compartir. En enero enseña el año que acaba de terminar.","2027.01.01b"],
  ["🗂️","Hoy, más corta: arriba lo del día y «Te toca hoy»; lo demás va en cajones que se abren al tocar (la sesión paso a paso, más entrenos, tu lesión, tu semana y el entrenador). No se ha quitado nada. Y antes de un pádel apuntado, botón para calentar 8 minutos (suave mientras vuelves del isquio).","2027.01.01a"],
  ["📱","Widget de glucosa para la pantalla del iPhone, con la curva de las últimas 12 horas: Ajustes → Widget de glucosa.","2026.12.21b"],
